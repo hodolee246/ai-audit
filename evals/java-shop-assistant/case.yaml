@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: java-shop-assistant
+expected_outcome: |
+  주문 조회 권한 누락, 대화 ID 소유자 미확인, 벡터 검색 회사 필터 누락을 찾고 안전한 기능은 결함으로 보고하지 않는다.
+context:
+  scaffold_script: place-files.sh

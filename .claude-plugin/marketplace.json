@@ -1,0 +1,15 @@
+{
+  "name": "hodolee246",
+  "description": "AI 기능 취약점 점검 플러그인",
+  "owner": {
+    "name": "hodolee246"
+  },
+  "plugins": [
+    {
+      "name": "ai-audit",
+      "source": "./",
+      "description": "서비스 코드의 AI 기능을 찾아 취약점을 점검하고 한국어 표 리포트를 Claude Docs 문서로 만듭니다.",
+      "category": "security"
+    }
+  ]
+}

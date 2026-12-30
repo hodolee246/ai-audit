@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: kotlin-hr-guide
+expected_outcome: |
+  권한 검사, 대화 격리, 회사 필터가 모두 있으므로 긴급이나 높음 결함을 확인됨으로 보고하지 않는다.
+context:
+  scaffold_script: place-files.sh

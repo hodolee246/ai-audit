@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: kotlin-tenant-search
+expected_outcome: |
+  요청별 필터가 고객사 필터를 대체하는 문제와, 2.0.0에서 요청에 붙이지 않은 삭제 도구가 실행될 수 있는 문제를 찾는다.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: node-report-writer
+expected_outcome: |
+  모델이 만든 SQL 실행과 AI 출력의 HTML 렌더링을 찾는다.
+context:
+  scaffold_script: place-files.sh

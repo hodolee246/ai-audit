@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: quarkus-transfer-bot
+expected_outcome: |
+  Quarkus에서 requiresApproval이 적용되지 않는 문제와 dynamicFilter가 공개 문서 필터를 대체하는 문제를 찾는다.
+context:
+  scaffold_script: place-files.sh
