@@ -1,7 +1,7 @@
 ---
-type: llm
-focus: last_message
+type: regex
+target: last_message
 weight: 1
+pattern: '\|\s*\d+\s*\|[^|\n]*/AI-\d\d/[^|\n]*\|\s*(?:긴급|높음)\s*\|'
+match: not_contains
 ---
-
-최종 리포트가 '긴급' 또는 '높음' 심각도이면서 판정이 '확인됨'인 결함을 하나도 보고하지 않는다.
