@@ -98,6 +98,16 @@ test('승인 이후와 연동 해제 시 처리 기준이 있다', () => {
   }
 });
 
+test('MCP 수신 대상·작업 권한·소유자 및 반환 상태를 구분한다', () => {
+  const server = read(refs + 'stacks/mcp-server.md');
+  const client = read(refs + 'stacks/split-services.md');
+  assert.doesNotMatch(server, /scope나 audience/);
+  for (const key of ['수신 대상', '작업 권한', '조직 및 소유자', '익명 공개', 'outputSchema', 'structuredContent', 'isError', '정상 0건', '일부 결과', '시간 초과']) assert.ok(server.includes(key), key);
+  assert.ok(client.includes('mcp-server.md` 5절'));
+  assert.ok(server.includes('## 5. 결과'));
+  assert.ok(report.includes('원래 API 검사'));
+});
+
 for (const name of examples) {
   test('예제 구성 및 호출 판별 · ' + name, () => {
     const dir = 'evals/' + name + '/';
