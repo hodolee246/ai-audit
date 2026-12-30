@@ -83,6 +83,21 @@ test('코드 미제공·부분 점검·문서 미연결 예제가 있다', () =>
   assert.match(grader, /match: not_contains/);
 });
 
+test('조사자와 최종 리포트의 권한 지도에 같은 전달 정보가 남는다', () => {
+  const expected = '| AI 기능 | 읽는 외부 내용 | 쓸 수 있는 도구·데이터 | 권한 검사 | 실행 전 승인 | 출력 목적지 | 전달 필드 | 후속 동작 |';
+  for (const source of [report, read('agents/auditor.md')]) {
+    assert.equal(source.split('\n').find(line => line.startsWith('| AI 기능 |')), expected);
+  }
+  for (const name of ['출력 목적지', '전달 필드', '후속 동작']) assert.ok(skill.includes(name));
+});
+
+test('승인 이후와 연동 해제 시 처리 기준이 있다', () => {
+  const checks = read(refs + 'checks.md');
+  for (const item of ['초안', '승인자', '만료·취소', '대기 작업', '작업 ID', '결과 미확인', '조직 전환', '무효화', '후속 AI']) {
+    assert.ok(checks.includes(item), item);
+  }
+});
+
 for (const name of examples) {
   test('예제 구성 및 호출 판별 · ' + name, () => {
     const dir = 'evals/' + name + '/';
