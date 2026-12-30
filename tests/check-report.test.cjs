@@ -58,6 +58,12 @@ test('코드 블록 안의 표와 이스케이프한 구분자는 본문 표로 
   assert.equal(checkReport(change('소유자 미확인 |', '소유자 \\| 미확인 |')).findings, 2);
 });
 
+test('추가 표는 머리글이 겹쳐도 되지만 필수 표는 한 번만 나온다', () => {
+  const extra = '\n| 정책 항목 | 확인한 동작 |\n|---|---|\n| 만료 | 거부 |\n';
+  assert.equal(checkReport(valid + extra + extra).findings, 2);
+  assert.throws(() => checkReport(valid + '\n| 번호 | 결함 ID |\n|---|---|\n'), /표 중복/);
+});
+
 test('발견이 없으면 상태에 맞는 미발견 문구가 필요하다', () => {
   const empty = valid.replace(/\| 번호 \| 결함 ID[\s\S]*?\n\n/, '이번 점검 범위에서 발견되지 않음\n\n').replace('| 긴급 | 1 | 1 | 0 | 2 |', '| 긴급 | 0 | 0 | 0 | 0 |');
   assert.equal(checkReport(empty).findings, 0);
@@ -78,6 +84,7 @@ for (const [name, from, to, message] of [
   ['결함 ID 형식', 'shop/AI-04/ChatController.chat/owner', 'AI-04', /결함 ID 중복 또는 형식/],
   ['권한 지도 열 누락', ' | 전달 필드 | 후속 동작 |', ' | 전달 필드 |', /열/],
   ['권한 지도 빈 칸', '| 주문 상태 |', '|  |', /빈 칸/],
+  ['점검 상태에 붙은 설명', '| 점검 상태 | 완료 |', '| 점검 상태 | 완료(코드 읽기 기준) |', /상태 누락/],
   ['점검 ID 누락', '| 점검 ID | 2026-12-30-01 |\n', '', /점검 ID/],
   ['허위 정보 항목을 점검했다고 표시', '| 점검하지 않음 |', '| 발견되지 않음 |', /OWASP/],
 ]) {

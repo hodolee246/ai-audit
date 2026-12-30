@@ -1,6 +1,9 @@
 // 채팅 전문만 받는 개발용 검사. 파일 원문과 민감한 값은 오류에 포함하지 않는다.
 const { readFileSync } = require('node:fs');
 
+// 리포트에 한 번만 나와야 하는 표. 사용자의 추가 질문에 답하는 다른 표는 머리글이 같아도 된다.
+const single = ['번호/결함 ID', '번호/뜻', '심각도/확인됨', 'AI 기능/읽는 외부 내용'];
+
 function checkReport(markdown) {
   const tables = new Map();
   let heading = '';
@@ -21,9 +24,9 @@ function checkReport(markdown) {
     const cells = line.slice(1, -1).split(/(?<!\\)\|/).map(value => value.trim().replaceAll('**', '').replaceAll('`', ''));
     if (!table) {
       const key = cells[0] + '/' + cells[1];
-      if (tables.has(key)) throw Error('표 중복');
+      if (tables.has(key) && single.includes(key)) throw Error('표 중복');
       table = { heading, header: cells, rows: [] };
-      tables.set(key, table);
+      if (!tables.has(key)) tables.set(key, table);
     } else {
       if (cells.length !== table.header.length || cells.some(value => !value)) throw Error('열 수 불일치 또는 빈 칸');
       if (!cells.every(value => /^:?-{2,}:?$/.test(value))) table.rows.push(cells);
