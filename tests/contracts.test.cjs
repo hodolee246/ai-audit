@@ -108,6 +108,10 @@ test('MCP 수신 대상·작업 권한·소유자 및 반환 상태를 구분한
   assert.ok(report.includes('원래 API 검사'));
 });
 
+test('후속 AI 전달·예약 재처리·공개 MCP 예제가 있다', () => {
+  for (const name of ['calendar-draft', 'reservation-lifecycle', 'mcp-public-results']) assert.ok(examples.includes(name), name);
+});
+
 for (const name of examples) {
   test('예제 구성 및 호출 판별 · ' + name, () => {
     const dir = 'evals/' + name + '/';
