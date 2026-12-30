@@ -9,7 +9,7 @@
 Claude Code에서 차례로 입력합니다.
 
 ```text
-/plugin marketplace add hodolee246/claude-ai-audit
+/plugin marketplace add hodolee246/ai-audit
 /plugin install ai-audit@hodolee246
 /reload-plugins
 ```
@@ -92,10 +92,10 @@ Claude Code에서 차례로 입력합니다.
 | 증상 | 해결 방법 |
 |---|---|
 | `/ai-audit:scan`이 보이지 않음 | `/reload-plugins`를 실행하거나 새 세션을 시작합니다 |
-| 저장소를 추가할 때 SSH 인증 오류가 남 | `/plugin marketplace add https://github.com/hodolee246/claude-ai-audit.git`으로 추가합니다 |
+| 저장소를 추가할 때 SSH 인증 오류가 남 | `/plugin marketplace add https://github.com/hodolee246/ai-audit.git`으로 추가합니다 |
 | 문서 대신 채팅에 출력됨 | claude.ai 커넥터 설정에서 Claude Docs 연결을 확인합니다 |
 | AI 기능이 없다고 나옴 | AI 코드가 있는 경로를 직접 지정합니다. 예: `/ai-audit:scan backend/chat` |
-| 결과가 틀린 것 같음 | "3번 발견을 다시 검증해줘"라고 요청합니다. 그래도 틀리면 [이슈](https://github.com/hodolee246/claude-ai-audit/issues)로 알려주세요 |
+| 결과가 틀린 것 같음 | "3번 발견을 다시 검증해줘"라고 요청합니다. 그래도 틀리면 [이슈](https://github.com/hodolee246/ai-audit/issues)로 알려주세요 |
 
 ## 문서
 
@@ -108,7 +108,7 @@ Claude Code에서 차례로 입력합니다.
 
 ## 문의
 
-질문과 오류 신고는 [GitHub 이슈](https://github.com/hodolee246/claude-ai-audit/issues)에 남겨주세요. 이슈는 공개되므로 점검한 회사 코드, 리포트 원문, 비밀값은 올리지 마세요.
+질문과 오류 신고는 [GitHub 이슈](https://github.com/hodolee246/ai-audit/issues)에 남겨주세요. 이슈는 공개되므로 점검한 회사 코드, 리포트 원문, 비밀값은 올리지 마세요.
 
 ## 라이선스
 

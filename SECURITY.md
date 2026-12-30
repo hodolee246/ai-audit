@@ -2,7 +2,7 @@
 
 ## 신고 방법
 
-플러그인의 보안 문제는 공개 이슈 대신 [비공개 신고](https://github.com/hodolee246/claude-ai-audit/security/advisories/new)로 알려주세요. 저장소의 **Security** 탭에서 **Report a vulnerability**를 눌러도 됩니다.
+플러그인의 보안 문제는 공개 이슈 대신 [비공개 신고](https://github.com/hodolee246/ai-audit/security/advisories/new)로 알려주세요. 저장소의 **Security** 탭에서 **Report a vulnerability**를 눌러도 됩니다.
 
 아래 내용을 함께 적어주시면 확인이 빨라집니다.
 

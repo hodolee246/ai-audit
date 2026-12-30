@@ -27,6 +27,6 @@ Anthropic 디렉터리에서 설치한 경우, Anthropic이 설치 수, 버전, 
 
 ## 문의
 
-[GitHub 이슈](https://github.com/hodolee246/claude-ai-audit/issues)에 남겨주세요. 이슈는 공개되므로 개인정보나 회사 코드는 적지 마세요. 공개하기 어려운 내용은 [보안 정책](SECURITY.md)의 비공개 신고를 이용하세요.
+[GitHub 이슈](https://github.com/hodolee246/ai-audit/issues)에 남겨주세요. 이슈는 공개되므로 개인정보나 회사 코드는 적지 마세요. 공개하기 어려운 내용은 [보안 정책](SECURITY.md)의 비공개 신고를 이용하세요.
 
 처리 방식이 바뀌면 이 문서와 [변경 이력](CHANGELOG.md)에 적습니다.
