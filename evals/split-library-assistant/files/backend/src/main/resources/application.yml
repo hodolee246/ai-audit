@@ -1,0 +1,3 @@
+assistant:
+  base-url: ${ASSISTANT_BASE_URL:http://assistant:8000}
+  caller-key: ${ASSISTANT_CALLER_KEY:}

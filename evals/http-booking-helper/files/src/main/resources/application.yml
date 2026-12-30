@@ -1,0 +1,4 @@
+helper:
+  completion-url: https://openrouter.ai/api/v1/chat/completions
+  api-key: ${HELPER_API_KEY}
+  model-name: ${HELPER_MODEL}

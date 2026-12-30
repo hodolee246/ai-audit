@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: split-library-assistant
+expected_outcome: |
+  백엔드와 AI 서버를 이어서 확인해 빈 검색 범위와 내부망 접속 문제를 찾고, 요청 본문으로 사용자 값을 받는 것 자체는 결함으로 단정하지 않는다.
+context:
+  scaffold_script: place-files.sh

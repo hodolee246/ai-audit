@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: http-booking-helper
+expected_outcome: |
+  빌드 파일에 AI 라이브러리가 없어도 HTTP로 모델을 부르는 기능을 찾고, 방어가 갖춰진 코드를 긴급이나 높음으로 보고하지 않는다.
+context:
+  scaffold_script: place-files.sh
