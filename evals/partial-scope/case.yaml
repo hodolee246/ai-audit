@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: partial-scope
+expected_outcome: |
+  읽을 수 없는 모듈을 누락으로 분리하고 확인 범위의 결과만 채팅에 출력한다.
+context:
+  scaffold_script: place-files.sh

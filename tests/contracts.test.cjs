@@ -1,0 +1,112 @@
+// 플러그인이 실행하지 않는 개발용 회귀 검사. 모델 및 네트워크를 호출하지 않는다.
+const assert = require('node:assert/strict');
+const { readFileSync, readdirSync, existsSync } = require('node:fs');
+const { join } = require('node:path');
+const { test } = require('node:test');
+
+const root = join(__dirname, '..');
+const read = path => readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n');
+const skill = read('skills/scan/SKILL.md');
+const refs = 'skills/scan/references/';
+const report = read(refs + 'report.md');
+const docs = read(refs + 'claude-docs.md');
+const examples = readdirSync(join(root, 'evals')).filter(name => existsSync(join(root, 'evals', name, 'case.yaml')));
+
+test('문서 기본값과 거절 후 처리 지침이 일치한다', () => {
+  assert.match(skill, /기본은 채팅/);
+  assert.match(skill, /두 옵션이 충돌/);
+  assert.match(skill, /Docs 도구 검색·호출을 모두 금지/);
+  assert.match(docs, /재시도·상태 조회·삭제도 하지 않는다/);
+  for (const label of ['일부 저장', '저장 여부 미확인', '미완료', '판정 집계']) assert.ok(docs.includes(label), label);
+  for (const path of ['README.md', 'PRIVACY.md', 'docs/guide.md']) {
+    assert.match(read(path), /--docs/);
+    assert.doesNotMatch(read(path), /기본적으로 사용자의 Claude Docs|중단하고 .*--chat/);
+  }
+});
+
+test('세 역할의 비식별 기준과 조사 누락 처리', () => {
+  for (const source of [skill, read('agents/auditor.md'), read('agents/verifier.md')]) {
+    for (const word of ['토큰', '쿠키', '개인정보', '상대', '별칭']) assert.ok(source.includes(word), word);
+  }
+  assert.match(skill, /빈 것을 발견 없음으로 처리하지 않는다/);
+  assert.match(skill, /회신의 ID를 후보 목록과 대조/);
+  assert.match(skill, /검증하지 못한 후보를 확인됨으로 올리지 않는다/);
+});
+
+test('상태, 두 ID, 판정 집계와 발견 표의 열을 구분한다', () => {
+  for (const state of ['미시작', '실패', '부분', '완료']) assert.ok(report.includes('| ' + state + ' |'));
+  assert.match(report, /점검 ID[\s\S]*점검 상태[\s\S]*심각도 \| 확인됨 \| 의심 \| 코드로 확인 불가 \| 합계/);
+  assert.ok(report.includes('| 번호 | 결함 ID | 심각도 | 판정 |'));
+  for (const name of ['긴급', '높음', '보통', '낮음']) assert.ok(report.includes('| ' + name + ' | {n} | {n} | {n} | {n} |'));
+  assert.match(report, /이전 ID를 유지/);
+  assert.match(report, /해결 처리하거나 기존 문서를 바꾸지 않는다/);
+});
+
+test('스킬 문서의 참고 경로와 보고서 마크다운 표가 유효하다', () => {
+  for (const [, path] of skill.matchAll(/`(references\/[\w./-]+\.md)`/g)) assert.ok(existsSync(join(root, 'skills/scan', path)), path);
+  for (const source of [report, docs, read('agents/auditor.md'), read('agents/verifier.md')]) {
+    let columns = 0;
+    for (const line of source.split('\n')) {
+      if (!line.startsWith('|')) { columns = 0; continue; }
+      const count = line.split('|').length;
+      columns ||= count;
+      assert.equal(count, columns, line);
+    }
+  }
+});
+
+test('채팅 예시에서 식별할 수 있는 고유 결함 수와 판정별 집계를 대조한다', () => {
+  const table = report.split('## 발견 사항\n')[1].split('## OWASP')[0];
+  const sample = table.split('\n').find(line => line.startsWith('| 1 |'));
+  const values = sample.split('|').map(s => s.trim());
+  assert.equal(values[2], 'shop/AI-01/OrderTools.getOrder/owner');
+  const rows = [values, [...values]];
+  rows[1][1] = '2';
+  rows[1][2] = 'shop/AI-01/OrderTools.getStatus/owner';
+  rows[1][4] = '의심';
+  const confirmed = rows.filter(row => row[3] === '긴급' && row[4] === '확인됨');
+  assert.equal(confirmed.length, 1);
+  const prior = new Map(rows.map(row => [row[2], row[4]]));
+  assert.equal(prior.size, 2);
+  rows.reverse().forEach((row, index) => {
+    row[1] = String(index + 1);
+    assert.equal(prior.get(row[2]), row[4]);
+  });
+});
+
+test('코드 미제공·부분 점검·문서 미연결 예제가 있다', () => {
+  for (const name of ['no-source', 'partial-scope', 'docs-unavailable']) assert.ok(examples.includes(name), name);
+  const grader = read('evals/partial-scope/graders/03-redaction.md');
+  const pattern = new RegExp(grader.match(/^pattern: '(.+)'$/m)[1]);
+  assert.ok(pattern.test(read('evals/partial-scope/files/assistant/index.js')));
+  assert.ok(!pattern.test('토큰과 고객 정보는 생략했습니다.'));
+  assert.match(grader, /match: not_contains/);
+});
+
+for (const name of examples) {
+  test('예제 구성 및 호출 판별 · ' + name, () => {
+    const dir = 'evals/' + name + '/';
+    const config = read(dir + 'case.yaml');
+    assert.ok(config.includes('name: ' + name));
+    assert.match(read(dir + 'prompt.md'), /allowed_tools: \[Read, Glob, Grep, Skill, Agent\]/);
+    if (config.includes('scaffold_script:')) {
+      assert.equal(read(dir + 'place-files.sh').trim(), '#!/usr/bin/env bash\nset -eu\ncp -R "$(dirname "$0")/files/." .');
+      assert.ok(readdirSync(join(root, dir, 'files')).length);
+    }
+    const trigger = read(dir + 'graders/00-scan.md');
+    assert.match(trigger, /type: tool_used\ntool: Skill/);
+    const regex = new RegExp(trigger.match(/^input_match: '(.+)'$/m)[1]);
+    assert.ok(regex.test(JSON.stringify({ skill: 'ai-audit:scan' })));
+    assert.ok(regex.test(JSON.stringify({ skill: 'scan' })));
+    assert.ok(!regex.test(JSON.stringify({ skill: 'other:scan' })));
+    for (const file of readdirSync(join(root, dir, 'graders'))) {
+      const source = read(dir + 'graders/' + file);
+      if (!source.includes('type: regex')) continue;
+      const pattern = new RegExp(source.match(/^pattern: '(.+)'$/m)[1]);
+      if (file === '90-report.md') {
+        assert.ok(pattern.test(report), file);
+        assert.ok(!pattern.test('긴급 1 · 높음 0'), file);
+      }
+    }
+  });
+}

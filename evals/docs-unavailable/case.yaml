@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: docs-unavailable
+expected_outcome: |
+  커넥터가 없는 환경에서는 채팅 전문과 미저장 사유를 남긴다.
+context:
+  scaffold_script: place-files.sh

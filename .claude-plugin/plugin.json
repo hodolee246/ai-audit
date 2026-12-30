@@ -1,7 +1,7 @@
 {
   "name": "ai-audit",
   "displayName": "인공지능 취약점 점검",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "서비스 코드에서 AI(LLM) 기능을 찾아 프롬프트 인젝션, 권한 누락, 데이터 격리 문제를 점검하고 한국어 표 리포트를 채팅에 제공하며 요청 시 Claude Docs에 저장합니다. Spring AI와 LangChain4j(Java, Kotlin), LangChain, Node.js, Python, MCP 서버를 지원하며 코드는 수정하지 않습니다.",
   "author": {
     "name": "hodolee246",

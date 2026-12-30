@@ -11,6 +11,7 @@
 | `skills/scan/references/claude-docs.md` | Claude Docs 문서 작성 방법 |
 | `agents/` | 나눠 점검하는 에이전트와 반박하는 에이전트 |
 | `evals/` | 시험용 예제와 채점 기준 |
+| `tests/` | 개발자가 수동으로 실행하는 로컬 검사. 플러그인에서는 실행하지 않음 |
 
 ## 고치기 전에
 
@@ -37,16 +38,17 @@
 | `graders/` | 채점 기준. 파일 하나에 하나씩 |
 | `place-files.sh` | `files/`를 시험 폴더로 복사 |
 
-결함을 찾는 기준과 함께 **없는 결함을 보고하지 않는지** 보는 기준도 넣어주세요. 예제 코드에 정답을 알려 주는 주석을 달지 않습니다.
+입력 문장만으로 충분하면 `files/`와 준비 스크립트는 생략합니다. 스킬 호출 검사는 `00-scan.md`를 참고하세요. 결함을 찾는 기준과 함께 **없는 결함을 보고하지 않는지** 보는 기준도 넣어주세요. 예제 코드에 정답을 알려 주는 주석을 달지 않습니다.
 
 ## 확인하기
 
 ```bash
+node --test tests/contracts.test.cjs
 claude plugin validate . --profile directory --strict
 claude plugin eval . --scaffold --runs 1 --no-publish
 ```
 
-두 번째 명령은 본인 계정의 모델 사용량이 발생합니다. 관련 있는 예제만 실행하려면 `--case <예제 이름>`을 붙입니다.
+마지막 명령은 본인 계정의 모델 사용량이 발생합니다. 관련 있는 예제만 실행하려면 `--case <예제 이름>`을 붙입니다.
 
 ## 새 버전 내기
 
