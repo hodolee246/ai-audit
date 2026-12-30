@@ -1,0 +1,80 @@
+// 채팅 전문만 받는 개발용 검사. 파일 원문과 민감한 값은 오류에 포함하지 않는다.
+const { readFileSync } = require('node:fs');
+
+function checkReport(markdown) {
+  const tables = new Map();
+  let heading = '';
+  let table;
+  let fence;
+  for (const raw of markdown.split(/\r?\n/)) {
+    const line = raw.trim();
+    const marker = line.match(/^(`{3,}|~{3,})/);
+    if (marker) {
+      if (!fence) fence = marker[1];
+      else if (line.startsWith(fence)) fence = undefined;
+      continue;
+    }
+    if (fence) continue;
+    if (line.startsWith('## ')) heading = line.slice(3);
+    if (!line.startsWith('|')) { table = undefined; continue; }
+    if (!line.endsWith('|')) throw Error('표의 마지막 구분자 누락');
+    const cells = line.slice(1, -1).split(/(?<!\\)\|/).map(value => value.trim().replaceAll('**', '').replaceAll('`', ''));
+    if (!table) {
+      const key = cells[0] + '/' + cells[1];
+      if (tables.has(key)) throw Error('표 중복');
+      table = { heading, header: cells, rows: [] };
+      tables.set(key, table);
+    } else {
+      if (cells.length !== table.header.length || cells.some(value => !value)) throw Error('열 수 불일치 또는 빈 칸');
+      if (!cells.every(value => /^:?-{2,}:?$/.test(value))) table.rows.push(cells);
+    }
+  }
+  const info = new Map(tables.get('항목/내용')?.rows);
+  const status = info.get('점검 상태');
+  if (!info.get('점검 ID') || !['완료', '부분'].includes(status)) throw Error('점검 ID 또는 상태 누락');
+  if (status === '부분' && (!info.get('집계 범위')?.includes('잠정') || !info.get('누락 범위와 사유') ||
+      info.get('누락 범위와 사유') === '없음')) throw Error('부분 점검 근거 누락');
+
+  const map = tables.get('AI 기능/읽는 외부 내용');
+  if (!map?.rows.length || map.heading !== 'AI 권한 지도' ||
+      map.header.join('|') !== 'AI 기능|읽는 외부 내용|쓸 수 있는 도구·데이터|권한 검사|실행 전 승인|출력 목적지|전달 필드|후속 동작') {
+    throw Error('권한 지도 8열 또는 기능 누락');
+  }
+  const levels = ['긴급', '높음', '보통', '낮음'];
+  const judgments = ['확인됨', '의심', '코드로 확인 불가'];
+  const totals = tables.get('심각도/확인됨');
+  if (totals?.rows.length !== 4 || totals.header.join('|') !== '심각도|확인됨|의심|코드로 확인 불가|합계') throw Error('판정별 집계 누락');
+  const findings = tables.get('번호/결함 ID');
+  if (findings && (findings.heading !== '발견 사항' || findings.header.join('|') !== '번호|결함 ID|심각도|판정|문제|피해|위치|OWASP 2026')) throw Error('발견 표 형식 불일치');
+  const rows = findings?.rows ?? [];
+  if (!rows.length && !markdown.includes(status === '부분' ? '확인한 범위에서만 미발견' : '이번 점검 범위에서 발견되지 않음')) throw Error('발견 내용 누락');
+  const ids = new Set();
+  for (const [number, id, level, judgment] of rows) {
+    if (ids.has(id) || !/^.+\/AI-\d{2}\/.+\/.+$/.test(id)) throw Error('결함 ID 중복 또는 형식 불일치');
+    if (number !== String(ids.size + 1) || !levels.includes(level) || !judgments.includes(judgment)) throw Error('번호 또는 판정 불일치');
+    ids.add(id);
+  }
+  for (const level of levels) {
+    const actual = totals.rows.find(row => row[0] === level);
+    const group = rows.filter(row => row[2] === level);
+    const expected = judgments.map(value => group.filter(row => row[3] === value).length);
+    if (!actual || actual.slice(1).join('|') !== [...expected, group.length].join('|')) throw Error('발견과 판정별 집계 불일치');
+  }
+  const categories = tables.get('번호/뜻')?.rows;
+  if (categories?.length !== 10 || !categories.every(([id, , result], i) =>
+      id.startsWith('LLM' + String(i + 1).padStart(2, '0') + ' ') && (i !== 6 || result.includes('점검하지 않음')))) {
+    throw Error('OWASP 분류 또는 미점검 표시 누락');
+  }
+  return { status, findings: ids.size, features: map.rows.length };
+}
+
+module.exports = checkReport;
+if (require.main === module) {
+  try {
+    const result = checkReport(readFileSync(process.argv[2] || 0, 'utf8'));
+    console.log('서식 확인 · ' + result.status + ' · 발견 ' + result.findings + '건 · 기능 ' + result.features + '행');
+  } catch (error) {
+    console.error(error.code ? '리포트를 읽을 수 없습니다.' : error.message);
+    process.exitCode = 1;
+  }
+}

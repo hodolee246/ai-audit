@@ -1,0 +1,85 @@
+// 리포트 검사기 자체의 회귀 검사. 정상 리포트 하나를 변형해 거절 여부를 확인한다.
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const checkReport = require('./check-report.cjs');
+
+const row1 = '| 1 | shop/AI-01/OrderTools.getOrder/owner | 긴급 | 확인됨 | 소유자 미확인 | 남의 주문 조회 | `OrderTools.java:42` | LLM03 과도한 권한 |';
+const row2 = '| 2 | shop/AI-04/ChatController.chat/owner | 긴급 | 의심 | 대화 소유자 미확인 | 남의 대화 조회 | `ChatController.java:30` | LLM02 민감정보 노출 |';
+const owasp = Array.from({ length: 10 }, (_, i) =>
+  '| LLM' + String(i + 1).padStart(2, '0') + ' 이름 | 뜻 | ' + (i === 6 ? '점검하지 않음' : '발견되지 않음') + ' |').join('\n');
+const valid = `# AI 취약점 점검 결과: shop
+
+| 항목 | 내용 |
+|---|---|
+| 점검 ID | 2026-12-30-01 |
+| 점검 상태 | 완료 |
+| 누락 범위와 사유 | 없음 |
+| 집계 범위 | 전체 |
+
+| 심각도 | 확인됨 | 의심 | 코드로 확인 불가 | 합계 |
+|---|---:|---:|---:|---:|
+| 긴급 | 1 | 1 | 0 | 2 |
+| 높음 | 0 | 0 | 0 | 0 |
+| 보통 | 0 | 0 | 0 | 0 |
+| 낮음 | 0 | 0 | 0 | 0 |
+
+## 발견 사항
+
+| 번호 | 결함 ID | 심각도 | 판정 | 문제 | 피해 | 위치 | OWASP 2026 |
+|---|---|---|---|---|---|---|---|
+${row1}
+${row2}
+
+## OWASP 번호별 결과
+
+| 번호 | 뜻 | 이번 점검 결과 |
+|---|---|---|
+${owasp}
+
+## AI 권한 지도
+
+| AI 기능 | 읽는 외부 내용 | 쓸 수 있는 도구·데이터 | 권한 검사 | 실행 전 승인 | 출력 목적지 | 전달 필드 | 후속 동작 |
+|---|---|---|---|---|---|---|---|
+| 채팅 상담 | 본인 입력 | 주문 조회 | 없음 | 해당 없음 | 본인 화면 | 주문 상태 | 조회 표시 |
+`;
+
+const change = (from, to) => {
+  assert.ok(valid.includes(from), from);
+  return valid.replace(from, to);
+};
+
+test('정상 리포트의 상태와 건수를 돌려준다', () => {
+  assert.deepEqual(checkReport(valid), { status: '완료', findings: 2, features: 1 });
+  assert.deepEqual(checkReport(valid.replaceAll('\n', '\r\n')), { status: '완료', findings: 2, features: 1 });
+});
+
+test('코드 블록 안의 표와 이스케이프한 구분자는 본문 표로 세지 않는다', () => {
+  assert.equal(checkReport(valid + '\n```markdown\n| 번호 | 결함 ID |\n```\n').findings, 2);
+  assert.equal(checkReport(change('소유자 미확인 |', '소유자 \\| 미확인 |')).findings, 2);
+});
+
+test('발견이 없으면 상태에 맞는 미발견 문구가 필요하다', () => {
+  const empty = valid.replace(/\| 번호 \| 결함 ID[\s\S]*?\n\n/, '이번 점검 범위에서 발견되지 않음\n\n').replace('| 긴급 | 1 | 1 | 0 | 2 |', '| 긴급 | 0 | 0 | 0 | 0 |');
+  assert.equal(checkReport(empty).findings, 0);
+  assert.throws(() => checkReport(empty.replace('이번 점검 범위에서 발견되지 않음', '안전함')), /발견 내용 누락/);
+});
+
+test('부분 점검은 잠정 집계와 누락 사유가 필요하다', () => {
+  const partial = change('| 점검 상태 | 완료 |', '| 점검 상태 | 부분 |');
+  assert.throws(() => checkReport(partial), /부분 점검 근거 누락/);
+  const complete = partial.replace('| 집계 범위 | 전체 |', '| 집계 범위 | 확인한 범위의 잠정 집계 |').replace('| 누락 범위와 사유 | 없음 |', '| 누락 범위와 사유 | 결제 모듈 읽기 거절 |');
+  assert.equal(checkReport(complete).status, '부분');
+});
+
+for (const [name, from, to, message] of [
+  ['집계와 발견 수 불일치', '| 긴급 | 1 | 1 | 0 | 2 |', '| 긴급 | 2 | 0 | 0 | 2 |', /집계 불일치/],
+  ['합계 오류', '| 긴급 | 1 | 1 | 0 | 2 |', '| 긴급 | 1 | 1 | 0 | 1 |', /집계 불일치/],
+  ['결함 ID 중복', 'shop/AI-04/ChatController.chat/owner', 'shop/AI-01/OrderTools.getOrder/owner', /결함 ID 중복/],
+  ['결함 ID 형식', 'shop/AI-04/ChatController.chat/owner', 'AI-04', /결함 ID 중복 또는 형식/],
+  ['권한 지도 열 누락', ' | 전달 필드 | 후속 동작 |', ' | 전달 필드 |', /열/],
+  ['권한 지도 빈 칸', '| 주문 상태 |', '|  |', /빈 칸/],
+  ['점검 ID 누락', '| 점검 ID | 2026-12-30-01 |\n', '', /점검 ID/],
+  ['허위 정보 항목을 점검했다고 표시', '| 점검하지 않음 |', '| 발견되지 않음 |', /OWASP/],
+]) {
+  test('거절 · ' + name, () => assert.throws(() => checkReport(change(from, to)), message));
+}

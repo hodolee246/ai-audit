@@ -43,7 +43,7 @@
 ## 확인하기
 
 ```bash
-node --test tests/contracts.test.cjs
+node --test tests/contracts.test.cjs tests/check-report.test.cjs
 claude plugin validate . --profile directory --strict
 claude plugin eval . --scaffold --runs 1 --no-publish
 ```
