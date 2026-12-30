@@ -108,8 +108,15 @@ test('MCP 수신 대상·작업 권한·소유자 및 반환 상태를 구분한
   assert.ok(report.includes('원래 API 검사'));
 });
 
-test('후속 AI 전달·예약 재처리·공개 MCP 예제가 있다', () => {
-  for (const name of ['calendar-draft', 'reservation-lifecycle', 'mcp-public-results']) assert.ok(examples.includes(name), name);
+test('후속 AI 전달·예약 재처리·공개 MCP·에이전트 분담 예제가 있다', () => {
+  for (const name of ['calendar-draft', 'reservation-lifecycle', 'mcp-public-results', 'helpdesk-suite']) assert.ok(examples.includes(name), name);
+});
+
+test('최종 리포트를 묻는 기준은 최종 메시지만 채점한다', () => {
+  for (const name of examples) for (const file of readdirSync(join(root, 'evals', name, 'graders'))) {
+    const source = read('evals/' + name + '/graders/' + file);
+    if (source.includes('type: llm') && source.includes('최종 리포트')) assert.match(source, /focus: last_message/, name + '/' + file);
+  }
 });
 
 for (const name of examples) {

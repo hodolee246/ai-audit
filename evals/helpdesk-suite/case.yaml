@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: helpdesk-suite
+expected_outcome: |
+  여러 모듈에 흩어진 AI 기능을 나눠 점검하고도 기능과 판정을 빠뜨리지 않는다.
+context:
+  scaffold_script: place-files.sh
