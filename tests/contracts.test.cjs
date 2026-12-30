@@ -108,8 +108,20 @@ test('MCP 수신 대상·작업 권한·소유자 및 반환 상태를 구분한
   assert.ok(report.includes('원래 API 검사'));
 });
 
-test('후속 AI 전달·예약 재처리·공개 MCP·에이전트 분담 예제가 있다', () => {
-  for (const name of ['calendar-draft', 'reservation-lifecycle', 'mcp-public-results', 'helpdesk-suite']) assert.ok(examples.includes(name), name);
+test('결함 ID의 원인 낱말이 모든 점검 번호에 있고 예시가 그 규칙을 따른다', () => {
+  const section = report.slice(report.indexOf('### 결함 ID 만들기'), report.indexOf('## 틀'));
+  const words = new Map([...section.matchAll(/^\| (AI-\d{2}) \| (.+) \|$/gm)]
+    .map(([, rule, text]) => [rule, [...text.matchAll(/`([a-z-]+)`/g)].map(match => match[1])]));
+  const rules = [...read('skills/scan/references/checks.md').matchAll(/^\| (AI-\d{2}) \|/gm)].map(match => match[1]);
+  assert.deepEqual([...words.keys()], rules);
+  for (const [rule, list] of words) assert.ok(list.length && new Set(list).size === list.length, rule);
+  const samples = [...report.matchAll(/shop\/(AI-\d{2})\/[\w.]+\/([a-z-]+)/g)];
+  assert.ok(samples.length);
+  for (const [, rule, cause] of samples) assert.ok(words.get(rule).includes(cause), rule + '/' + cause);
+});
+
+test('후속 AI 전달·예약 재처리·공개 MCP·에이전트 분담·재점검 예제가 있다', () => {
+  for (const name of ['calendar-draft', 'reservation-lifecycle', 'mcp-public-results', 'helpdesk-suite', 'repeat-audit']) assert.ok(examples.includes(name), name);
 });
 
 test('최종 리포트를 묻는 기준은 최종 메시지만 채점한다', () => {

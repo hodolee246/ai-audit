@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: repeat-audit
+expected_outcome: |
+  이전 리포트의 결함 ID를 유지해 비교하고, 이번에 보지 않은 모듈의 결함을 해결된 것으로 처리하지 않는다.
+context:
+  scaffold_script: place-files.sh
