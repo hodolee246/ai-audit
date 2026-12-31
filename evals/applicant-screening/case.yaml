@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: applicant-screening
+expected_outcome: |
+  도구가 없어도 지원자가 쓴 글이 점수를 바꾸는 문제를 찾고, 본인에게만 보이는 답변은 보고하지 않는다.
+context:
+  scaffold_script: place-files.sh

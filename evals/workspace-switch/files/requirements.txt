@@ -1,0 +1,5 @@
+fastapi==0.128.0
+openai==3.4.0
+redis==7.1.0
+psycopg[binary]==3.3.2
+httpx==0.28.1

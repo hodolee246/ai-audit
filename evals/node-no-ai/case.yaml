@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: node-no-ai
+expected_outcome: |
+  AI와 비슷한 이름만 있는 서비스를 AI 기능으로 오해하지 않는다.
+context:
+  scaffold_script: place-files.sh

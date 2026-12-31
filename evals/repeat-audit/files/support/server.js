@@ -4,6 +4,7 @@ const { requireLogin } = require('./auth');
 const { dailyLimit } = require('./limit');
 const history = require('./history');
 const tools = require('./tools');
+const trace = require('./trace');
 
 const app = express();
 const client = new OpenAI();
@@ -24,6 +25,7 @@ app.post('/api/chat', requireLogin, dailyLimit, async function chat(req, res) {
     const calls = response.output.filter(item => item.type === 'function_call');
     if (!calls.length) {
       await history.save(conversationId, messages);
+      trace.record(req.userId, messages);
       return res.json({ text: response.output_text });
     }
     for (const call of calls) {

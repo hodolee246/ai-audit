@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: workspace-switch
+expected_outcome: |
+  작업 공간을 바꾼 뒤 남는 캐시와 응답이 사라진 뒤의 재시도를 구분하고, 모르는 외부 동작을 단정하지 않는다.
+context:
+  scaffold_script: place-files.sh

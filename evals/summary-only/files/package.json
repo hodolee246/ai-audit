@@ -1,0 +1,6 @@
+{
+  "name": "member-portal",
+  "private": true,
+  "type": "module",
+  "dependencies": { "ai": "7.1.22", "@ai-sdk/openai": "4.0.8", "express": "5.3.0", "zod": "4.6.7" }
+}

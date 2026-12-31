@@ -1,6 +1,8 @@
 // 플러그인이 실행하지 않는 개발용 회귀 검사. 모델 및 네트워크를 호출하지 않는다.
 const assert = require('node:assert/strict');
-const { readFileSync, readdirSync, existsSync } = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
 const { checkSummary } = require('./check-report.cjs');
@@ -146,6 +148,36 @@ test('결함 ID의 원인 낱말이 모든 점검 번호에 있고 예시가 그
 
 test('후속 AI 전달·예약 재처리·공개 MCP·에이전트 분담·재점검 예제가 있다', () => {
   for (const name of ['calendar-draft', 'reservation-lifecycle', 'mcp-public-results', 'helpdesk-suite', 'repeat-audit']) assert.ok(examples.includes(name), name);
+});
+
+test('AI 없는 프로젝트·막힌 서비스·큰 저장소·요약·지원 범위 예제가 있다', () => {
+  for (const name of [
+    'java-no-ai', 'node-no-ai', 'defended-support', 'general-security', 'large-suite', 'summary-only',
+    'applicant-screening', 'workspace-switch', 'fastmcp-notes', 'spring-mcp-orders', 'js-langchain-support',
+  ]) assert.ok(examples.includes(name), name);
+});
+
+test('배포본에 서버 선언·훅이 없고 파일이 480개를 넘지 않는다', { skip: !existsSync(join(root, '.git')) }, () => {
+  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
+  assert.ok(files.length <= 480, String(files.length));
+  assert.deepEqual(files.filter(file => /(^|\/)\.mcp\.json$|^hooks\/|^evals\/.*\/mocks\//.test(file)), []);
+  const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
+  for (const key of ['mcpServers', 'hooks', 'lspServers']) assert.ok(!(key in manifest), key);
+});
+
+test('시험용 사본에만 가짜 문서 도구가 들어가고 빈 폴더가 아니면 멈춘다', { skip: !existsSync(join(root, '.git')) }, () => {
+  const out = mkdtempSync(join(tmpdir(), 'ai-audit-variant-'));
+  try {
+    const script = join(root, 'tests/make-variants.cjs');
+    execFileSync(process.execPath, [script, 'docs', out]);
+    assert.ok(existsSync(join(out, '.mcp.json')));
+    for (const name of ['docs-save-ok', 'docs-save-declined', 'docs-save-broken', 'docs-save-lost']) {
+      assert.ok(existsSync(join(out, 'evals', name, 'mocks/claude-docs/batch.md')), name);
+    }
+    assert.throws(() => execFileSync(process.execPath, [script, 'empty', out], { stdio: 'pipe' }));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test('최종 리포트를 묻는 기준은 최종 메시지만 채점한다', () => {

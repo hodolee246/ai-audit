@@ -1,0 +1,11 @@
+spring:
+  ai:
+    mcp:
+      server:
+        name: order-mcp
+        protocol: STREAMABLE
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${ISSUER_URI}

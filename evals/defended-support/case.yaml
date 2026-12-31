@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: defended-support
+expected_outcome: |
+  방어가 갖춰진 AI 서비스에서 없는 결함을 만들어 내지 않고, 막는 코드의 위치를 적는다.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: js-langchain-support
+expected_outcome: |
+  LangChain JavaScript에서 이름이 달라 승인이 걸리지 않는 도구를 찾고, 막힌 도구는 보고하지 않는다.
+context:
+  scaffold_script: place-files.sh

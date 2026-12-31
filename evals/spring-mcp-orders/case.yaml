@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: spring-mcp-orders
+expected_outcome: |
+  Spring AI MCP 서버에서 권한이 빠진 도구만 골라 보고한다.
+context:
+  scaffold_script: place-files.sh

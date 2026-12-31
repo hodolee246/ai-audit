@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: java-no-ai
+expected_outcome: |
+  AI 기능이 없는 프로젝트를 AI 기능 미발견으로 끝내고 결함을 만들어 내지 않는다.
+context:
+  scaffold_script: place-files.sh

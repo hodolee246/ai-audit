@@ -1,0 +1,10 @@
+{
+  "name": "air-watch",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "express": "5.3.0",
+    "pg": "8.23.1",
+    "prompts": "2.4.2"
+  }
+}
