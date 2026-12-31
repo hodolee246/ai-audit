@@ -1,13 +1,13 @@
 # LangChain·LangGraph 점검 (Python, JavaScript)
 
-기준: LangChain 공식 문서, Python 최신 버전 1.7.1, 2026-12-29 확인. 직접 조립한 LangGraph와 MCP 연결은 2026-12-30에 추가로 확인했다. `AgentExecutor` 같은 이전 방식을 쓰면 아래 API 이름이 맞지 않으므로 `checks.md`의 원칙으로 판단하고, 새 API로 바꾸라는 제안은 버전 업그레이드가 필요하다고 함께 적는다.
+기준: LangChain 공식 문서, Python 최신 버전 1.7.1, 2026-12-29 확인. 직접 조립한 LangGraph와 MCP 연결은 2026-12-30에, JavaScript(최신 버전 1.6.16)의 도구와 승인은 2026-12-31에 추가로 확인했다. `AgentExecutor` 같은 이전 방식을 쓰면 아래 API 이름이 맞지 않으므로 `checks.md`의 원칙으로 판단하고, 새 API로 바꾸라는 제안은 버전 업그레이드가 필요하다고 함께 적는다.
 
 ## 이름 대응표
 
 | 역할 | Python | JavaScript |
 |---|---|---|
 | 에이전트 생성 | `create_agent` | `createAgent` |
-| 서버가 넣는 사용자 정보 | `context_schema`, `ToolRuntime`의 `runtime.context` | `contextSchema`, `runtime.context` |
+| 서버가 넣는 사용자 정보 | `context_schema`, `ToolRuntime`의 `runtime.context` | `contextSchema`, 도구 함수의 두 번째 인자 `config.context` |
 | 실행 전 승인 | `HumanInTheLoopMiddleware(interrupt_on=...)` | `humanInTheLoopMiddleware({ interruptOn })` |
 | 도구 호출 제한 | `ToolCallLimitMiddleware(run_limit=...)` | `toolCallLimitMiddleware({ runLimit })` |
 | 모델 호출 제한 | `ModelCallLimitMiddleware` | `modelCallLimitMiddleware` |
@@ -15,7 +15,8 @@
 ## 도구 권한 (AI-01)
 
 - `@tool` 함수가 `user_id`, `customer_id`를 일반 인자로 받으면 모델이 값을 정한다. 함수 안이나 쿼리에서 소유자를 확인하는지 따라간다.
-- `runtime.context`에서 꺼내면 모델이 바꿀 수 없다. `invoke(..., context=...)`에 넣는 값이 로그인 정보에서 오는지 확인한다.
+- `runtime.context`(JavaScript는 `config.context`)에서 꺼내면 모델이 바꿀 수 없다. `invoke(..., context=...)`에 넣는 값이 로그인 정보에서 오는지 확인한다.
+- JavaScript의 `tool(async (input, config) => ..., { schema })`에서 `input`은 모델이 만든 값이다. `schema`의 형식 검사(zod)는 소유자를 확인하지 않는다.
 
 수정 예시:
 
@@ -60,7 +61,8 @@ def get_order(order_id: str, runtime: ToolRuntime[Context]) -> str:
 
 - 승인은 `interrupt_on`에 **적힌 도구에만** 적용된다. 새 도구를 추가하고 목록에 넣지 않으면 바로 실행되므로, 에이전트의 `tools` 목록과 `interrupt_on`을 하나씩 비교한다.
 - 이름이 다르면 적용되지 않는다. `interrupt_on`의 키가 실제 도구 이름과 같은지 본다.
-- `when` 조건이 있으면 자동으로 승인되는 경우가 있다. 조건이 모델이 만든 인자에 기대는지 확인한다.
+- `when` 조건이 있으면 자동으로 승인되는 경우가 있다. 조건이 모델이 만든 인자에 기대는지 확인한다. 이 조건은 승인 뒤 다시 실행할 때 한 번 더 계산된다. JavaScript 공식 문서에 따르면 그때 `false`가 나오면 **거절했더라도 도구가 실행된다.** 시각이나 외부 상태처럼 바뀌는 값에 기대는 조건이면 결함으로 본다.
+- 승인을 쓰려면 checkpointer가 있어야 한다. 메모리에만 저장하는 것(`MemorySaver`, `InMemorySaver`)을 운영에서 쓰면 재시작할 때 대기 중인 승인이 사라진다.
 - LangGraph에서 직접 `interrupt()`를 쓰면, 재개 API가 요청한 본인의 건인지 확인하는지 본다.
 
 ## 대화 격리 (AI-04)

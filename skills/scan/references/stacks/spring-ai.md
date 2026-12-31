@@ -82,7 +82,8 @@ public class OrderTools {
 
 | 항목 | 볼 것 | ID |
 |---|---|---|
-| MCP 서버 | HTTP 방식(`webmvc`, `webflux`)은 **기본적으로 인증이 없다.** Spring Security 설정이 MCP 경로를 보호하는지 확인한다. `localhost`만 열어도 브라우저를 통해 접근될 수 있다. `STDIO` 방식은 해당하지 않는다. | AI-09 |
+| MCP 서버 | HTTP 방식(`webmvc`, `webflux`)은 **기본적으로 인증이 없다.** 등록한 도구, 리소스(`@McpResource`), 프롬프트(`@McpPrompt`)를 누구나 나열하고 부를 수 있다. Spring Security 설정이 MCP 경로(기본 `/mcp`)를 보호하는지 확인한다. `localhost`만 열어도 브라우저를 통해 접근될 수 있다. `STDIO` 방식은 해당하지 않는다. | AI-09 |
+| MCP 도구별 권한 | MCP 경로를 `permitAll()`로 열고 도구 메서드의 `@PreAuthorize`로 막는 방식이면, `@EnableMethodSecurity`가 있는지와 **빠진 도구, 리소스가 없는지** 하나씩 본다. 커뮤니티 모듈 `mcp-server-security`의 `validateAudienceClaim`은 기본값이 `false`라 수신 대상을 확인하지 않는다. | AI-09 |
 | MCP 클라이언트 | 외부 서버 도구를 `McpToolFilter`로 골라 쓰는지 본다. 하나의 클라이언트 빈은 모든 사용자가 같은 MCP 세션을 공유한다. | AI-09 |
 | 도구 오류 | 기본값에서는 `RuntimeException` 메시지가 모델에 전달된다. 메시지에 쿼리나 내부 주소가 있으면 답변으로 나갈 수 있다. | AI-07 |
 | `SafeGuardAdvisor` | 단순 문자열 비교다. 유일한 방어라면 방어가 없는 것으로 본다. | AI-02 |

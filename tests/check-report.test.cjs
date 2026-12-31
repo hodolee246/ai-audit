@@ -2,16 +2,18 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const checkReport = require('./check-report.cjs');
+const { checkShort, checkSummary } = checkReport;
 
 const row1 = '| 1 | shop/AI-01/OrderTools.getOrder/owner | 긴급 | 확인됨 | 소유자 미확인 | 남의 주문 조회 | `OrderTools.java:42` | LLM03 과도한 권한 |';
 const row2 = '| 2 | shop/AI-04/ChatController.chat/owner | 긴급 | 의심 | 대화 소유자 미확인 | 남의 대화 조회 | `ChatController.java:30` | LLM02 민감정보 노출 |';
 const owasp = Array.from({ length: 10 }, (_, i) =>
-  '| LLM' + String(i + 1).padStart(2, '0') + ' 이름 | 뜻 | ' + (i === 6 ? '점검하지 않음' : '발견되지 않음') + ' |').join('\n');
+  '| LLM' + String(i + 1).padStart(2, '0') + ' 이름 | 뜻 | ' + ({ 1: '**2번:** 남의 대화가 보임', 2: '**1번:** 남의 주문이 보임', 6: '점검하지 않음' }[i] ?? '발견되지 않음') + ' |').join('\n');
 const valid = `# AI 취약점 점검 결과: shop
 
 | 항목 | 내용 |
 |---|---|
 | 점검 ID | 2026-12-30-01 |
+| 점검 도구 | ai-audit 0.5.0 |
 | 점검 상태 | 완료 |
 | 누락 범위와 사유 | 없음 |
 | 집계 범위 | 전체 |
@@ -41,6 +43,22 @@ ${owasp}
 | AI 기능 | 읽는 외부 내용 | 쓸 수 있는 도구·데이터 | 권한 검사 | 실행 전 승인 | 출력 목적지 | 전달 필드 | 후속 동작 |
 |---|---|---|---|---|---|---|---|
 | 채팅 상담 | 본인 입력 | 주문 조회 | 없음 | 해당 없음 | 본인 화면 | 주문 상태 | 조회 표시 |
+
+## 상세
+
+### 1. 남의 주문 조회
+
+- **원인:** 소유자 조건이 없음
+
+### 2. 남의 대화 조회
+
+- **원인:** 대화 소유자를 확인하지 않음
+
+## 확인하지 못한 부분
+
+| 항목 | 이유 | 확인할 곳 |
+|---|---|---|
+| 허위 정보(LLM07) | 점검 대상 아님 | 담당자 확인 |
 `;
 
 const change = (from, to) => {
@@ -55,6 +73,7 @@ test('정상 리포트의 상태와 건수를 돌려준다', () => {
 
 test('코드 블록 안의 표와 이스케이프한 구분자는 본문 표로 세지 않는다', () => {
   assert.equal(checkReport(valid + '\n```markdown\n| 번호 | 결함 ID |\n```\n').findings, 2);
+  assert.throws(() => checkReport(valid + '\n```java\nimport'), /닫히지 않은/);
   assert.equal(checkReport(change('소유자 미확인 |', '소유자 \\| 미확인 |')).findings, 2);
 });
 
@@ -65,7 +84,8 @@ test('추가 표는 머리글이 겹쳐도 되지만 필수 표는 한 번만 �
 });
 
 test('발견이 없으면 상태에 맞는 미발견 문구가 필요하다', () => {
-  const empty = valid.replace(/\| 번호 \| 결함 ID[\s\S]*?\n\n/, '이번 점검 범위에서 발견되지 않음\n\n').replace('| 긴급 | 1 | 1 | 0 | 2 |', '| 긴급 | 0 | 0 | 0 | 0 |');
+  const empty = valid.replace(/\| 번호 \| 결함 ID[\s\S]*?\n\n/, '이번 점검 범위에서 발견되지 않음\n\n').replace('| 긴급 | 1 | 1 | 0 | 2 |', '| 긴급 | 0 | 0 | 0 | 0 |')
+    .replace('**2번:** 남의 대화가 보임', '발견되지 않음').replace('**1번:** 남의 주문이 보임', '발견되지 않음');
   assert.equal(checkReport(empty).findings, 0);
   assert.throws(() => checkReport(empty.replace('이번 점검 범위에서 발견되지 않음', '안전함')), /발견 내용 누락/);
 });
@@ -87,6 +107,48 @@ for (const [name, from, to, message] of [
   ['점검 상태에 붙은 설명', '| 점검 상태 | 완료 |', '| 점검 상태 | 완료(코드 읽기 기준) |', /상태 누락/],
   ['점검 ID 누락', '| 점검 ID | 2026-12-30-01 |\n', '', /점검 ID/],
   ['허위 정보 항목을 점검했다고 표시', '| 점검하지 않음 |', '| 발견되지 않음 |', /OWASP/],
+  ['발견이 있는데 OWASP 표에는 없음', '**1번:** 남의 주문이 보임', '발견되지 않음', /OWASP 번호별 결과 불일치/],
+  ['OWASP 표가 없는 발견을 가리킴', '**2번:** 남의 대화가 보임', '**2번, 3번:** 남의 대화가 보임', /OWASP 번호별 결과 불일치/],
+  ['긴급 결함의 상세 누락', '### 2. 남의 대화 조회', '### 남의 대화 조회', /상세 누락/],
+  ['점검 도구 누락', '| 점검 도구 | ai-audit 0.5.0 |\n', '', /점검 도구/],
+  ['마지막 구역이 잘림', /\n## 확인하지 못한 부분[\s\S]+$/, '\n', /잘린 출력/],
 ]) {
-  test('거절 · ' + name, () => assert.throws(() => checkReport(change(from, to)), message));
+  test('거절 · ' + name, () => assert.throws(() => checkReport(from instanceof RegExp ? valid.replace(from, to) : change(from, to)), message));
 }
+
+test('일찍 끝난 점검은 상태와 버전만 남기고 집계하지 않는다', () => {
+  assert.equal(checkShort('점검 상태 미시작 · 코드 미제공 · ai-audit 0.5.0').status, '미시작');
+  assert.equal(checkShort('**점검 상태:** 완료 · 점검 범위에서 AI 기능을 찾지 못함\n점검 도구: ai-audit 0.5.0').status, '완료');
+  assert.throws(() => checkShort('점검 상태 미시작 · 코드 미제공'), /버전 누락/);
+  assert.throws(() => checkShort('점검 상태 완료 · 안전함 · ai-audit 0.5.0'), /미발견 표시/);
+  assert.throws(() => checkShort('점검 상태 실패 · ai-audit 0.5.0\n| 심각도 | 확인됨 |'), /집계/);
+});
+
+const zero = { 확인됨: 0, 의심: 0, '코드로 확인 불가': 0 };
+const none = { 긴급: zero, 높음: zero, 보통: zero, 낮음: zero };
+const some = { ...none, 긴급: { ...zero, 확인됨: 1 } };
+const summary = (status, features, modules, counts, more) => '```json\n' + JSON.stringify({
+  format: 'ai-audit-summary/1', tool: 'ai-audit 0.5.0', status, ai_features: features,
+  modules: modules && { requested: modules[0], completed: modules[1], missing: modules[2] }, provisional: status === '부분', counts, ...more
+}, null, 2) + '\n```';
+
+test('요약의 여덟 가지 상황을 구분한다', () => {
+  for (const [status, features, modules, counts, findings] of [
+    ['미시작', '미확인', null, null, null], ['실패', '미확인', [2, 0, 2], null, null],
+    ['완료', '없음', [1, 1, 0], null, null], ['부분', '미확인', [2, 1, 1], null, null],
+    ['부분', '있음', [2, 1, 1], none, 0], ['부분', '있음', [2, 1, 1], some, 1],
+    ['완료', '있음', [1, 1, 0], none, 0], ['완료', '있음', [1, 1, 0], some, 1],
+  ]) assert.deepEqual(checkSummary(summary(status, features, modules, counts)), { status, findings, features: null });
+});
+
+for (const [name, text, message] of [
+  ['블록 밖의 글', summary('완료', '있음', [1, 1, 0], some) + '\n요약입니다.', /블록만/],
+  ['잘린 블록', summary('완료', '있음', [1, 1, 0], some).slice(0, -20), /블록만/],
+  ['조사하지 못했는데 0건', summary('실패', '미확인', [1, 0, 1], none), /집계 불일치/],
+  ['AI 기능이 없는데 0건', summary('완료', '없음', [1, 1, 0], none), /집계 불일치/],
+  ['빠진 모듈이 있는데 완료', summary('완료', '있음', [2, 1, 1], some), /모듈 수/],
+  ['음수', summary('완료', '있음', [1, 1, 0], { ...none, 낮음: { ...zero, 의심: -1 } }), /집계 불일치/],
+  ['결함 ID를 덧붙임', summary('완료', '있음', [1, 1, 0], some, { ids: ['shop/AI-01/OrderTools.getOrder/owner'] }), /항목 불일치/],
+  ['다른 형식 버전', summary('완료', '있음', [1, 1, 0], some, { format: 'ai-audit-summary/2' }), /형식/],
+]) test('요약 거절 · ' + name, () => assert.throws(() => checkSummary(text), message));
+

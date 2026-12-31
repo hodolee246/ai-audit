@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync, readdirSync, existsSync } = require('node:fs');
 const { join } = require('node:path');
 const { test } = require('node:test');
+const { checkSummary } = require('./check-report.cjs');
 
 const root = join(__dirname, '..');
 const read = path => readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n');
@@ -11,6 +12,29 @@ const refs = 'skills/scan/references/';
 const report = read(refs + 'report.md');
 const docs = read(refs + 'claude-docs.md');
 const examples = readdirSync(join(root, 'evals')).filter(name => existsSync(join(root, 'evals', name, 'case.yaml')));
+
+test('매니페스트와 스킬의 버전이 같고 변경 이력에 있다', () => {
+  const { version } = JSON.parse(read('.claude-plugin/plugin.json'));
+  const written = [...skill.matchAll(/ai-audit (\d+\.\d+\.\d+)/g)].map(match => match[1]);
+  assert.deepEqual(written, [version]);
+  assert.ok(read('CHANGELOG.md').includes('## ' + version));
+  assert.ok(report.includes('| 점검 도구 |'));
+});
+
+test('요약 형식의 예시와 상황 표가 검사기를 통과한다', () => {
+  const summary = read(refs + 'summary.md');
+  const block = summary.match(/```json\n[\s\S]+?\n```/)[0].replace('{이 스킬의 버전}', 'ai-audit 0.0.0');
+  assert.deepEqual(checkSummary(block), { status: '부분', findings: 2, features: null });
+  for (const word of ['결함 ID', '경로', '프로젝트 이름']) assert.ok(summary.split('```')[0].includes(word), word);
+});
+
+test('심각도와 판정의 순서와 예시가 있고 세 역할이 같은 문서를 본다', () => {
+  const checks = read(refs + 'checks.md');
+  for (const line of ['| 큰 피해 | 긴급 | 높음 |', '| 제한된 피해 | 보통 | 낮음 |', '| 직접 피해 없음 | 낮음 | 낮음 |']) assert.ok(checks.includes(line), line);
+  for (const source of [skill, read('agents/auditor.md'), read('agents/verifier.md')]) assert.match(source, /`checks\.md`의 `심각도`/);
+  assert.match(skill, /`판단 불가`는 그대로 `확인됨`이 될 수 없다/);
+  assert.match(read('agents/auditor.md'), /최종 결함 ID는 짓지 않는다/);
+});
 
 test('문서 기본값과 거절 후 처리 지침이 일치한다', () => {
   assert.match(skill, /기본은 채팅/);

@@ -27,18 +27,20 @@
 
 | 기술 | 검색식 |
 |---|---|
-| Spring AI | `ChatClient\|ChatModel\|@Tool\b\|@McpTool\|ToolCallback\|VectorStore\|QuestionAnswerAdvisor\|RetrievalAugmentationAdvisor\|MemoryAdvisor\|SessionAdvisors\|SemanticCache` |
+| Spring AI | `ChatClient\|ChatModel\|@Tool\b\|@McpTool\|@McpResource\|@McpPrompt\|ToolCallback\|VectorStore\|QuestionAnswerAdvisor\|RetrievalAugmentationAdvisor\|MemoryAdvisor\|SessionAdvisors\|SemanticCache` |
 | LangChain4j | `AiServices\|@AiService\|@Tool\b\|@MemoryId\|EmbeddingStoreContentRetriever\|McpToolProvider\|ToolProvider` |
-| LangChain·LangGraph | `create_agent\|createAgent\|create_react_agent\|@tool\b\|StateGraph\|ToolNode\|bind_tools\|bindTools\|with_structured_output\|init_chat_model\|as_retriever\|similarity_search\|thread_id` |
+| LangChain·LangGraph | `create_agent\|createAgent\|create_react_agent\|createReactAgent\|AgentExecutor\|@tool\b\|StateGraph\|ToolNode\|bind_tools\|bindTools\|with_structured_output\|init_chat_model\|as_retriever\|similarity_search\|thread_id` |
 | LangChain 모델 객체 | `ChatOpenAI\|AzureChatOpenAI\|ChatAnthropic\|ChatGoogleGenerativeAI\|ChatVertexAI\|ChatBedrock\|ChatLiteLLM\|ChatOllama` |
 | Node.js | `generateText\|streamText\|ToolLoopAgent\|chat\.completions\.create\|responses\.create\|messages\.create` |
 | Python | `chat\.completions\.create\|responses\.create\|messages\.create\|@mcp\.tool\|FastMCP` |
-| MCP 서버 | `FastApiMCP\|fastapi_mcp\|FastMCP\|McpServer\|@mcp\.tool\|mount_http\|StreamableHTTPSessionManager\|registerTool` |
+| MCP 서버 | `FastApiMCP\|fastapi_mcp\|FastMCP\|MCPServer\|McpServer\|@mcp\.(tool\|resource\|prompt)\|mount_http\|StreamableHTTPSessionManager\|registerTool\|registerResource\|registerPrompt` |
 | MCP 클라이언트 | `MCPAdapter\|MultiServerMCPClient\|ClientSession\|call_tool\|callTool\|tools/call\|tools/list\|mcp-session-id` |
 | 벡터·그래프 DB 직접 호출 | `QdrantClient\|query_points\|pinecone\|MilvusClient\|chromadb\|neo4j_graphrag\|knn` |
 | SDK 없이 HTTP로 직접 호출 | `api\.openai\.com\|openai\.azure\.com\|api\.anthropic\.com\|generativelanguage\.googleapis\.com\|openrouter\.ai\|bedrock-runtime\|/chat/completions\|/v1/responses\|/v1/messages\|tool_calls` |
 
 HTTP로 직접 호출하는 코드는 `RestClient`, `WebClient`, `RestTemplate`, `HttpClient`, `FeignClient`, `httpx`, `requests`, `fetch` 근처에 있다. 이 이름만으로 찾으면 일반 API까지 모두 걸리므로, 위 검색식이나 2번에서 찾은 설정 이름과 함께 나오는 곳을 본다.
+
+검색 결과는 상한까지만 나올 수 있다. 결과 수가 상한과 같거나 잘렸다는 안내가 있으면 전부 본 것이 아니므로 폴더별로 나눠 다시 찾는다. 파일 이름만 먼저 모두 모은 뒤 여는 편이 놓치는 것이 적다.
 
 Kotlin은 같은 라이브러리를 쓰지만 문법이 다르다. 검색할 때 아래 차이를 감안한다.
 
