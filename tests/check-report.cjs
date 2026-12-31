@@ -70,7 +70,10 @@ function checkReport(markdown) {
   if (!rows.length && !markdown.includes(status === '부분' ? '확인한 범위에서만 미발견' : '이번 점검 범위에서 발견되지 않음')) throw Error('발견 내용 누락');
   const ids = new Set();
   for (const [number, id, level, judgment] of rows) {
-    if (ids.has(id) || !/^.+\/AI-\d{2}\/.+\/.+$/.test(id)) throw Error('결함 ID 중복 또는 형식 불일치');
+    const parts = id.split('/');
+    if (ids.has(id) || parts.length !== 4 || !/^AI-\d{2}$/.test(parts[1]) ||
+        /…|\.{3}/.test(id) || parts.some(part => !part || part !== part.trim()) ||
+        /[()]/.test(parts[2])) throw Error('결함 ID 중복 또는 형식 불일치');
     if (number !== String(ids.size + 1) || !levels.includes(level) || !judgments.includes(judgment)) throw Error('번호 또는 판정 불일치');
     ids.add(id);
   }
@@ -95,6 +98,11 @@ function checkReport(markdown) {
   if (rows.some(row => ['긴급', '높음'].includes(row[2]) && !details.has(row[0]))) throw Error('긴급 또는 높음의 상세 누락');
   const limits = tables.get('항목/이유');
   if (!limits?.rows.length || heading !== '확인하지 못한 부분' || limits.heading !== heading) throw Error('확인하지 못한 부분 누락 또는 잘린 출력');
+  const missingScreen = limits.rows.some(([item]) => /^승인\s*화면/.test(item));
+  if (missingScreen && rows.some(row => row.slice(4, 6).some(cell =>
+    /모른\s*채\s*승인|승인\s*화면에(?:는|서도?)?[^.!?]{0,40}(?:보이지|표시되지)\s*않습니다/.test(cell)))) {
+    throw Error('미확인 승인 화면과 발견 표의 표현이 모순됨');
+  }
   return { status, findings: ids.size, features: map.rows.length };
 }
 

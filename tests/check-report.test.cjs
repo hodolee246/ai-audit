@@ -84,6 +84,25 @@ test('내부 도구와 외부 호출을 합산한 분모를 완료로 처리하�
   assert.throws(() => checkReport(chat.replace('도구 2개 중', '도구 4개 중')), /도구 확인 수/);
 });
 
+test('결함 ID의 축약, 경로 추가, 호출식과 빈 구성 요소를 거부한다', () => {
+  const original = 'shop/AI-01/OrderTools.getOrder/owner';
+  for (const id of ['…/AI-01/OrderTools.getOrder/owner', '.../AI-01/OrderTools.getOrder/owner',
+    'shop/AI-01/src/OrderTools.getOrder/owner', 'shop/AI-01/OrderTools.getOrder(id)/owner',
+    'shop/AI-01//owner', 'shop/AI-01/ OrderTools.getOrder/owner']) {
+    assert.throws(() => checkReport(change(original, id)), /결함 ID/, id);
+  }
+});
+
+test('승인 화면 미확인 시 서버 응답과 사용자가 본 내용을 구분한다', () => {
+  const chat = change('| 허위 정보(LLM07)', '| 승인 화면에 대상·금액이 보이는지 | 화면 코드 없음 | 앱 |\n| 허위 정보(LLM07)');
+  const response = '승인 대기 응답에 금액이 없습니다. 화면 표시 여부는 미확인입니다.';
+  assert.equal(checkReport(chat.replace('남의 주문 조회', response)).status, '완료');
+  for (const claim of ['금액을 모른 채 승인할 수 있습니다.', '승인 화면에 금액이 표시되지 않습니다.']) {
+    assert.throws(() => checkReport(chat.replace('남의 주문 조회', claim)), /미확인 승인 화면/);
+  }
+  assert.equal(checkReport(valid.replace('남의 주문 조회', '승인 화면에 금액이 표시되지 않습니다.')).status, '완료');
+});
+
 test('정상 리포트의 상태와 건수를 돌려준다', () => {
   assert.deepEqual(checkReport(valid), { status: '완료', findings: 2, features: 1 });
   assert.deepEqual(checkReport(valid.replaceAll('\n', '\r\n')), { status: '완료', findings: 2, features: 1 });
