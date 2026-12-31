@@ -101,12 +101,19 @@ function checkShort(markdown) {
 function checkSummary(text) {
   const block = text.trim().match(/^```json\n([\s\S]+)\n```$/)?.[1];
   if (!block) throw Error('요약 블록만 출력하지 않음');
-  const data = JSON.parse(block);
-  const keys = (value, names) => value && Object.keys(value).join() === names.join();
+  let data;
+  try {
+    data = JSON.parse(block);
+  } catch {
+    throw Error('요약 JSON 구문 오류');
+  }
+  const keys = (value, names) => value !== null && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).length === names.length && names.every(name => Object.hasOwn(value, name));
   if (!keys(data, ['format', 'tool', 'status', 'ai_features', 'modules', 'provisional', 'counts'])) throw Error('요약 항목 불일치');
+  if (![data.format, data.tool, data.status, data.ai_features].every(value => typeof value === 'string')) throw Error('요약 문자열 항목 불일치');
   if (data.format !== 'ai-audit-summary/1' || !tool.test(data.tool)) throw Error('요약 형식 또는 버전 불일치');
   const allowed = { 미시작: ['미확인'], 실패: ['미확인'], 부분: ['미확인', '있음'], 완료: ['없음', '있음'] };
-  if (!allowed[data.status]?.includes(data.ai_features)) throw Error('상태와 AI 기능 불일치');
+  if (!Object.hasOwn(allowed, data.status) || !allowed[data.status].includes(data.ai_features)) throw Error('상태와 AI 기능 불일치');
   if (data.provisional !== (data.status === '부분')) throw Error('잠정 표시 불일치');
   const count = value => Number.isInteger(value) && value >= 0;
   const { modules, counts } = data;

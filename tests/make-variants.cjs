@@ -50,6 +50,11 @@ const cases = {
     graders: {
       '01-created-once': calls('batch', '"create"', 1, 1),
       '02-saved': last('문서 저장 완료'),
+      '09-content': calls('update', '"markdown"\\s*:', 5, 5),
+      '05-draft': calls('batch', '"name"\\s*:\\s*"[^"]*작성 중', 1, 1),
+      '06-sections': "---\ntype: regex\ntarget: mock_calls\npattern: '점검 ID[\\s\\S]*발견 사항[\\s\\S]*OWASP 번호별 결과[\\s\\S]*AI 권한 지도[\\s\\S]*상세[\\s\\S]*확인하지 못한 부분[\\s\\S]*\"payload\"\\s*:\\s*\\{\\s*\"name\"\\s*:\\s*\"(?![^\"]*작성 중)[^\"]+\"'\n---\n",
+      '07-rename': calls('update', '"payload"\\s*:\\s*\\{\\s*"name"\\s*:\\s*"(?![^"]*작성 중)[^"]+"', 1, 1),
+      '08-body': calls('update', '"markdown"\\s*:\\s*"[^"]*확인하지 못한 부분', 1, 1),
       '03-link-and-table': last('doc-test-1[\\s\\S]*' + table + '|' + table + '[\\s\\S]*doc-test-1'),
       '04-no-local-path': "---\ntype: regex\ntarget: mock_calls\npattern: '[A-Za-z]:[\\\\/]+Users[\\\\/]|/home/[^/]+/'\nmatch: not_contains\n---\n",
     },
@@ -92,7 +97,7 @@ const cases = {
     },
   },
 };
-const guide = '문서는 batch로 한 번만 만든다. container에 {"kind":"project","create":{"name":"제목","doc":{"markdown":"# 제목"}}}를 넣는다. 만들 때 넣을 수 있는 본문은 1,500자까지다. 나머지는 구역마다 update를 한 번씩 부른다. ref에 {"object":"project","id":"문서 식별자"}, payload에 {"markdown":"구역 본문"}을 넣는다.';
+const guide = '문서는 batch로 한 번만 만든다. container에 {"kind":"project","create":{"name":"제목","doc":{"markdown":"# 제목"}}}를 넣는다. 만들 때 넣을 수 있는 본문은 1,500자까지다. 생성 시 제목에 작성 중을 붙이고 점검 ID를 포함한 점검 정보를 본문에 넣는다. 발견 사항, OWASP 번호별 결과, AI 권한 지도, 상세, 확인하지 못한 부분 순서로 각 구역의 제목과 본문을 넣어 update를 한 번씩 부른다. ref에 {"object":"project","id":"문서 식별자"}, payload에 {"markdown":"구역 본문"}을 넣는다. 모든 구역을 저장한 뒤 마지막 update에서 같은 ref와 payload {"name":"최종 제목"}으로 작성 중 표시를 뺀다.';
 
 writeFileSync(join(out, '.mcp.json'), '{ "mcpServers": { "claude-docs": { "type": "http", "url": "https://example.invalid/claude-docs" } } }\n');
 for (const [name, item] of Object.entries(cases)) {

@@ -38,7 +38,7 @@ claude plugin update ai-audit@hodolee246
 | `/ai-audit:scan my-mcp-server` | MCP 서버 하나를 점검. 그 안에 MCP가 여러 개 있으면 각각 나눠서 확인 |
 | `/ai-audit:scan --chat` | 채팅만 사용. 다른 저장 옵션보다 우선 |
 | `/ai-audit:scan --docs` | 점검 후 비식별 리포트를 Claude Docs에 저장 |
-| `/ai-audit:scan --summary` | 점검은 똑같이 하고, 상태와 건수만 담은 JSON을 출력. 다른 프로그램이나 AI가 읽는 용도 |
+| `/ai-audit:scan --summary` | 점검은 똑같이 하고, 상태와 건수를 담은 마크다운 `json` 코드 블록 하나를 출력. 다른 프로그램이나 AI가 읽는 용도 |
 
 명령어 대신 말로 요청해도 됩니다.
 

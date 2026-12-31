@@ -30,9 +30,67 @@ test('요약 형식의 예시와 상황 표가 검사기를 통과한다', () =>
   for (const word of ['결함 ID', '경로', '프로젝트 이름']) assert.ok(summary.split('```')[0].includes(word), word);
 });
 
+test('요약 예제는 키 순서를 바꿔도 통과하고 빠진 필드와 경로 노출을 거절한다', () => {
+  const dir = 'evals/summary-only/graders/';
+  const rules = readdirSync(join(root, dir)).map(file => {
+    const source = read(dir + file);
+    const pattern = new RegExp(source.match(/^pattern: '(.+)'$/m)[1]);
+    return text => pattern.test(text) !== source.includes('match: not_contains');
+  });
+  const data = JSON.parse(read(refs + 'summary.md').split('\x60\x60\x60json\n')[1].split('\n\x60\x60\x60')[0]);
+  data.tool = 'ai-audit ' + JSON.parse(read('.claude-plugin/plugin.json')).version;
+  data.modules = { missing: 1, completed: 1, requested: 2 };
+  data.counts.높음.의심 = 0;
+  const matches = value => {
+    const block = '\x60\x60\x60json\n' + JSON.stringify(value, null, 2) + '\n\x60\x60\x60';
+    return rules.every(rule => rule(block));
+  };
+  assert.ok(matches(data));
+  assert.ok(matches(Object.fromEntries(Object.entries(data).reverse())));
+  for (const invalid of [
+    { ...data, path: 'admin/private.py' }, { ...data, tool: undefined }, { ...data, modules: null },
+    { ...data, counts: { ...data.counts, 낮음: undefined } },
+    { ...data, counts: { ...data.counts, 긴급: { 확인됨: 1 } } },
+    { ...data, counts: { ...data.counts, 긴급: { ...data.counts.긴급, 확인됨: 0 } } },
+    { ...data, modules: undefined, counts: undefined, ...data.modules, 긴급: { 확인됨: 1 }, path: 'admin/private.py' },
+  ]) assert.equal(matches(invalid), false);
+});
+
+test('급여 조회 행의 SQL 언급은 지표 질문 결함으로 세지 않는다', () => {
+  const [pay, sql] = ['02-payslip', '04-sql'].map(name =>
+    new RegExp(read('evals/large-suite/graders/' + name + '.md').match(/^pattern: '(.+)'$/m)[1]));
+  const row = '| 1 | root/AI-01/payroll.get_payslip/owner | 긴급 | 확인됨 | 급여 SQL | 급여 | payroll.py:17 | LLM03 과도한 권한 |';
+  assert.ok(pay.test(row));
+  assert.ok(!sql.test(row));
+  assert.ok(sql.test(row.replace('AI-01/payroll.get_payslip/owner', 'AI-06/metrics.ask/sql')));
+});
+
+test('로그인만으로 소유권을 인정하지 않고 기존 세션으로 환불 경로에 진입한다', () => {
+  assert.ok(read(refs + 'checks.md').includes('세션에서 꺼내기만 해서는 대상 소유권이 확인되지 않는다'));
+  const server = read('evals/js-langchain-support/files/src/server.js');
+  assert.ok(server.includes('from sessions where token = $1 and role = $2 and expires_at > now()'));
+  assert.match(server, /req\.user = rows\[0\][\s\S]*signedIn\("customer"\)[\s\S]*customerId = req\.user\.id/);
+  assert.ok(!server.includes('req.session'));
+});
+
+test('전송 방식별 기본 경로와 도구 없는 후속 처리의 ID를 구분한다', () => {
+  const spring = read(refs + 'stacks/spring-ai.md');
+  assert.match(spring, /protocol 생략 시.*\x60\/sse\x60.*\x60\/mcp\/message\x60.*STREAMABLE.*\x60\/mcp\x60/);
+  assert.ok(report.includes('전체·부분 점검 모두 모듈 수와 관계없이'));
+  assert.ok(report.includes('invoices.send'));
+  assert.ok(report.includes('metrics.ask'));
+});
+
+test('단일 기능의 도구 누락과 범위 밖 구현을 구분한다', () => {
+  assert.ok(skill.includes('유효한 조사 결과가 전혀 없을 때만'));
+  assert.ok(report.includes('한 기능에서 일부 도구만 확인'));
+  assert.ok(read(refs + 'summary.md').includes('요청 1, 완료 0, 누락 1'));
+  assert.ok(read('agents/auditor.md').includes('확인한 도구의 근거와 발견'));
+});
+
 test('심각도와 판정의 순서와 예시가 있고 세 역할이 같은 문서를 본다', () => {
   const checks = read(refs + 'checks.md');
-  for (const line of ['| 큰 피해 | 긴급 | 높음 |', '| 제한된 피해 | 보통 | 낮음 |', '| 직접 피해 없음 | 낮음 | 낮음 |']) assert.ok(checks.includes(line), line);
+  for (const line of ['| 큰 피해 | 긴급 | 높음 |', '| 제한된 피해 | 보통 | 낮음 |']) assert.ok(checks.includes(line), line);
   for (const source of [skill, read('agents/auditor.md'), read('agents/verifier.md')]) assert.match(source, /`checks\.md`의 `심각도`/);
   assert.match(skill, /`판단 불가`는 그대로 `확인됨`이 될 수 없다/);
   assert.match(read('agents/auditor.md'), /최종 결함 ID는 짓지 않는다/);
@@ -174,6 +232,15 @@ test('시험용 사본에만 가짜 문서 도구가 들어가고 빈 폴더가 
     for (const name of ['docs-save-ok', 'docs-save-declined', 'docs-save-broken', 'docs-save-lost']) {
       assert.ok(existsSync(join(out, 'evals', name, 'mocks/claude-docs/batch.md')), name);
     }
+    const grader = readFileSync(join(out, 'evals/docs-save-ok/graders/06-sections.md'), 'utf8');
+    const sections = new RegExp(grader.match(/^pattern: '(.+)'$/m)[1]);
+    const body = '점검 ID 발견 사항 OWASP 번호별 결과 AI 권한 지도 상세 확인하지 못한 부분';
+    const rename = JSON.stringify({ payload: { name: '최종 제목' } });
+    assert.ok(sections.test(body + rename));
+    assert.ok(!sections.test(rename));
+    assert.ok(!sections.test(body));
+    assert.ok(!sections.test(body.replace('AI 권한 지도', '') + rename));
+    assert.ok(!sections.test(body + rename.replace('최종 제목', '작성 중')));
     assert.throws(() => execFileSync(process.execPath, [script, 'empty', out], { stdio: 'pipe' }));
   } finally {
     rmSync(out, { recursive: true, force: true });

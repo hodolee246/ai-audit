@@ -139,6 +139,19 @@ const summary = (status, features, modules, counts, more) => '```json\n' + JSON.
   modules: modules && { requested: modules[0], completed: modules[1], missing: modules[2] }, provisional: status === '부분', counts, ...more
 }, null, 2) + '\n```';
 
+test('요약 객체의 키 순서는 자유롭고 문자열 자리에 배열을 넣을 수 없다', () => {
+  const source = summary('부분', '있음', [1, 0, 1], some);
+  const data = JSON.parse(source.split('\n').slice(1, -1).join('\n'));
+  const block = value => '\x60\x60\x60json\n' + JSON.stringify(value) + '\n\x60\x60\x60';
+  const reversed = JSON.stringify(data, (_, value) => value && typeof value === 'object'
+    ? Object.fromEntries(Object.entries(value).reverse()) : value);
+  assert.equal(checkSummary(block(JSON.parse(reversed))).findings, 1);
+  for (const key of ['tool', 'status', 'ai_features', 'format']) {
+    assert.throws(() => checkSummary(block({ ...data, [key]: [data[key]] })), /문자열/);
+  }
+  assert.throws(() => checkSummary(source.replace('"있음"', 'SYNTH_PRIVATE_NAME')), { message: '요약 JSON 구문 오류' });
+});
+
 test('요약의 여덟 가지 상황을 구분한다', () => {
   for (const [status, features, modules, counts, findings] of [
     ['미시작', '미확인', null, null, null], ['실패', '미확인', [2, 0, 2], null, null],

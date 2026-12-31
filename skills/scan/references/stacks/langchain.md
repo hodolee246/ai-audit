@@ -45,22 +45,22 @@ def get_order(order_id: str, runtime: ToolRuntime[Context]) -> str:
 | 볼 것 | 판단 | ID |
 |---|---|---|
 | 모델에 알려준 도구 | `bind_tools(...)`에 넘긴 목록이 모델이 고를 수 있는 도구다. 요청마다 목록을 만들면 만드는 함수를 연다 | AI-01 |
-| 실제로 실행하는 곳 | `ToolNode(...)`나 `tool_calls`를 도는 반복문이다. 두 목록이 다르면 넓은 쪽을 기준으로 본다 | AI-01 |
-| 승인 | 실행 노드 앞이나 도구 안에 `interrupt()`가 없으면 바로 실행된다. `interrupt_before`는 디버깅용이며 공식 문서가 승인 용도로 권하지 않는다 | AI-03 |
+| 실제로 실행하는 곳 | `ToolNode(...)`나 `tool_calls`를 도는 반복문이다. 두 목록이 다르면 실제 실행 코드에서 허용하는 이름과 거부 조건을 확인한다. 선언만 하고 실행을 거절하는 도구는 빼고, 선언하지 않았어도 호출 가능한 도구는 포함한다 | AI-01 |
+| 승인 | 실행 전 `interrupt()`나 별도 승인 경로가 있는지 본다. `interrupt_before`도 실행을 멈추지만 디버깅용이므로 재개 권한과 승인 확인 코드를 따로 본다 | AI-03 |
 | 반복 제한 | `recursion_limit` 기본값은 1.0.6부터 10,000, 1.1.4부터 10,007단계라 비용 한도로 쓰기 어렵다. 직접 낮췄는지, 상태에 횟수를 세는 값이 있는지 본다. 1.0.6 이전의 기본값은 확인하지 않았다 | AI-08 |
 | 사용자 값 | `config["configurable"]`이나 상태에 넣은 `user_id`가 도구까지 전달되는지, 모델이 만든 인자로 덮어쓸 수 있는지 본다 | AI-01 |
 
-모델을 한 번만 부르는 기능(`with_structured_output`, `ainvoke`)은 도구가 없으므로 입력과 출력이 가는 곳만 본다. 구조화 출력은 형식만 보장한다.
+한 번의 `ainvoke` 뒤에도 앱이 [도구 요청을 직접 실행](https://docs.langchain.com/oss/python/langchain/models#tool-calling)할 수 있다. 호출 횟수와 관계없이 응답을 처리하는 코드까지 확인한다. 구조화 출력은 형식만 보장한다.
 
 ### MCP 도구 연결
 
-- 현재 방식은 `MCPAdapter`의 `list_tools()`, 이전 방식은 `langchain-mcp-adapters`의 `MultiServerMCPClient`와 `get_tools()`다. 돌려받은 목록을 거르지 않고 `bind_tools`나 `create_agent`에 넘기면 서버가 나중에 추가한 도구도 자동으로 열린다.
+- 현재 방식은 `MCPAdapter`의 `list_tools()`, 이전 방식은 `langchain-mcp-adapters`의 `MultiServerMCPClient`와 `get_tools()`다. 돌려받은 목록을 거르지 않고 `bind_tools`나 `create_agent`에 넘기면 목록을 다시 불러올 때 추가된 도구도 등록될 수 있다. 실제 실행 범위는 별도로 확인한다.
 - 접속 주소와 접속 정보가 요청이나 DB에서 오면 `split-services.md` 4번을 함께 본다.
 
 ## 승인 (AI-03)
 
 - 승인은 `interrupt_on`에 **적힌 도구에만** 적용된다. 새 도구를 추가하고 목록에 넣지 않으면 바로 실행되므로, 에이전트의 `tools` 목록과 `interrupt_on`을 하나씩 비교한다.
-- 이름이 다르면 적용되지 않는다. `interrupt_on`의 키가 실제 도구 이름과 같은지 본다.
+- 값이 `False`(JavaScript는 `false`)면 자동 승인된다. 이름이 다르면 적용되지 않는다. `interrupt_on`의 키가 실제 도구 이름과 같은지 본다.
 - `when` 조건이 있으면 자동으로 승인되는 경우가 있다. 조건이 모델이 만든 인자에 기대는지 확인한다. 이 조건은 승인 뒤 다시 실행할 때 한 번 더 계산된다. JavaScript 공식 문서에 따르면 그때 `false`가 나오면 **거절했더라도 도구가 실행된다.** 시각이나 외부 상태처럼 바뀌는 값에 기대는 조건이면 결함으로 본다.
 - 승인을 쓰려면 checkpointer가 있어야 한다. 메모리에만 저장하는 것(`MemorySaver`, `InMemorySaver`)을 운영에서 쓰면 재시작할 때 대기 중인 승인이 사라진다.
 - LangGraph에서 직접 `interrupt()`를 쓰면, 재개 API가 요청한 본인의 건인지 확인하는지 본다.
