@@ -77,8 +77,10 @@ test('전송 방식별 기본 경로와 도구 없는 후속 처리의 ID를 구
   const spring = read(refs + 'stacks/spring-ai.md');
   assert.match(spring, /protocol 생략 시.*\x60\/sse\x60.*\x60\/mcp\/message\x60.*STREAMABLE.*\x60\/mcp\x60/);
   assert.ok(report.includes('전체·부분 점검 모두 모듈 수와 관계없이'));
-  assert.ok(report.includes('invoices.send'));
-  assert.ok(report.includes('metrics.ask'));
+  assert.ok(report.includes('도구가 없는 후속 승인·예약·재처리는 실제 발송이나 변경을 요청하는 함수'));
+  assert.ok(report.includes('검증 없이 넘긴 호출부를 쓴다'));
+  // 시험 예제의 정답 이름을 지침에 적으면 시험이 정답을 알려 주는 셈이 된다.
+  assert.doesNotMatch(report, /invoices\.send|metrics\.ask/);
 });
 
 test('단일 기능의 도구 누락과 범위 밖 구현을 구분한다', () => {
