@@ -67,6 +67,23 @@ const change = (from, to) => {
   return valid.replace(from, to);
 };
 
+test('저장 응답 유실 뒤 채팅 전문에는 문서 전용 열을 허용하지 않는다', () => {
+  const chat = '문서 저장 상태: 저장 여부 미확인\n\n' + valid;
+  assert.equal(checkReport(chat).status, '완료');
+  const document = chat
+    .replace('OWASP 2026 |', 'OWASP 2026 | 조치 상태 |')
+    .replace('|' + '---|'.repeat(8), '|' + '---|'.repeat(9))
+    .replace(row1, row1 + ' 미조치 |')
+    .replace(row2, row2 + ' 미조치 |');
+  assert.throws(() => checkReport(document), /발견 표 형식/);
+});
+
+test('내부 도구와 외부 호출을 합산한 분모를 완료로 처리하지 않는다', () => {
+  const chat = change('| 전체 |', '| 전체. 도구 2개 중 2개의 실행 코드 확인. 외부 2개는 호출 코드만 확인 |');
+  assert.equal(checkReport(chat).status, '완료');
+  assert.throws(() => checkReport(chat.replace('도구 2개 중', '도구 4개 중')), /도구 확인 수/);
+});
+
 test('정상 리포트의 상태와 건수를 돌려준다', () => {
   assert.deepEqual(checkReport(valid), { status: '완료', findings: 2, features: 1 });
   assert.deepEqual(checkReport(valid.replaceAll('\n', '\r\n')), { status: '완료', findings: 2, features: 1 });
