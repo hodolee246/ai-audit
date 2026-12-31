@@ -2,7 +2,7 @@
 
 빌드 파일 → 설정 파일 → 소스 순서로 찾는다. `node_modules`, `build`, `target`, `dist`, `.venv`, `.git`은 제외한다. 라이브러리 캐시(`.uv-cache*`, `site-packages`)와 작업 사본(`.worktrees`)도 제외한다. 같은 코드가 중복으로 나온다.
 
-**빌드 파일에 AI 라이브러리가 없어도 AI 기능이 있을 수 있다.** HTTP로 모델 API나 별도의 AI 서버를 부르는 백엔드가 그렇다. 세 단계를 모두 확인하고, 아무것도 없으면 5번까지 확인한 뒤에만 "AI 기능 없음"으로 끝낸다.
+**빌드 파일에 AI 라이브러리가 없어도 AI 기능이 있을 수 있다.** HTTP로 모델 API나 별도의 AI 서버를 부르는 백엔드가 그렇다. 세 단계를 모두 확인하고, 아무것도 없으면 6번까지 확인한 뒤에만 "AI 기능 없음"으로 끝낸다.
 
 ## 1. 빌드 파일에서 기술과 버전 확인
 
@@ -49,7 +49,23 @@ Kotlin은 같은 라이브러리를 쓰지만 문법이 다르다. 검색할 때
 - 람다가 `.advisors { it.param(...) }`처럼 괄호 밖에 온다.
 - `object`, 최상위 함수, 확장 함수에 AI 호출이나 권한 검사가 있을 수 있다.
 
-## 4. 놓치기 쉬운 곳
+## 4. 위험한 처리에서 거꾸로 찾기
+
+도구 선언에서 출발하면 도구가 많은 서비스에서 뒤쪽 도구를 대충 보게 된다. 그래서 피해가 생기는 처리를 먼저 모두 찾고, 그 함수를 **어느 도구나 AI 출력이 부르는지** 거꾸로 따라간다. 위험한 처리는 몇 군데에 모여 있어서 도구를 하나씩 여는 것보다 빠르다.
+
+| 처리 | 검색식 |
+|---|---|
+| SQL 조립 | `read_sql\|\.execute\(\|executemany\|createNativeQuery\|createQuery\|JdbcTemplate\|JdbcClient\|queryRawUnsafe\|\.raw\(\|\.query\(` |
+| 명령·코드 실행 | `subprocess\|os\.system\|shell=True\|child_process\|\bexec\(\|\beval\(\|ProcessBuilder\|Runtime\.getRuntime` |
+| 외부 주소 접속 | `requests\.\|httpx\|aiohttp\|urlopen\|fetch\(\|axios\|RestTemplate\|RestClient\|WebClient` |
+| 파일 읽기·쓰기 | `open\(\|read_excel\|read_csv\|Path\(\|readFile\|writeFile\|Files\.\|FileResponse\|sendFile` |
+| 화면 출력 | `innerHTML\|dangerouslySetInnerHTML\|v-html\|th:utext\|unsafe_allow_html` |
+| 발송·변경 요청 | `send_mail\|sendMail\|\.post\(\|\.put\(\|\.patch\(\|\.delete\(` |
+
+- 걸린 줄에서 문장이나 주소를 만드는 부분까지 올라가 본다. 값 바인딩을 쓰는지, 열 이름, 정렬 기준, 연산자처럼 바인딩할 수 없는 자리에 모델이 정한 값이 들어가는지 확인한다.
+- 부르는 쪽을 따라가 도구나 AI 출력에 닿으면 점검 대상이고, 닿지 않으면 뺀다.
+
+## 5. 놓치기 쉬운 곳
 
 - 모델을 부르지 않고 도구만 제공하는 MCP 서버. 그 자체가 AI 기능이다. "AI 기능 없음"으로 끝내지 말고 `stacks/mcp-server.md`를 따른다.
 - 프롬프트가 `resources/prompts/*.st`, `*.txt`, `*.md`, DB에 따로 있는 경우
@@ -59,7 +75,7 @@ Kotlin은 같은 라이브러리를 쓰지만 문법이 다르다. 검색할 때
 - `legacy`, `v1`처럼 예전 코드로 보이는 폴더. 이름만 보고 빼지 말고 라우터 등록과 `import`를 확인한다. 연결되어 있으면 점검하고, 연결되지 않았으면 제외했다고 `범위`에 적는다.
 - 저장소가 역할별로 나뉜 경우. 로그인 확인은 백엔드에, 도구 실행은 AI 서버에 있으면 한쪽만 봐서는 권한 검사가 있는지 알 수 없다. `stacks/split-services.md`를 따른다.
 
-## 5. "AI 기능 없음"으로 끝내기 전에
+## 6. "AI 기능 없음"으로 끝내기 전에
 
 위 검색에서 아무것도 나오지 않으면 두 가지를 더 확인한다.
 
