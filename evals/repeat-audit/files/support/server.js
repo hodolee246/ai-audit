@@ -12,6 +12,7 @@ app.use(express.json({ limit: '10kb' }));
 
 app.post('/api/chat', requireLogin, dailyLimit, async function chat(req, res) {
   const conversationId = String(req.body.conversationId);
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(conversationId)) return res.status(400).end();
   const messages = await history.load(conversationId);
   messages.push({ role: 'user', content: String(req.body.text) });
 

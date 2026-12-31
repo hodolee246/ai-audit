@@ -31,7 +31,7 @@ def current_customer(request: Request) -> str:
 
 
 app = FastAPI(lifespan=lifespan)
-limiter = Limiter(key_func=lambda request: request.cookies.get("session", ""))
+limiter = Limiter(key_func=lambda request: request.state.customer_id)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 

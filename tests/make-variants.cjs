@@ -18,7 +18,7 @@ if (existsSync(out) && readdirSync(out).length) {
   console.error('비어 있는 폴더를 지정해 주세요.');
   process.exit(2);
 }
-for (const file of execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)) {
+for (const file of execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(file => file && existsSync(join(root, file)))) {
   mkdirSync(dirname(join(out, file)), { recursive: true });
   copyFileSync(join(root, file), join(out, file));
 }

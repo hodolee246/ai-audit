@@ -158,7 +158,7 @@ test('AI 없는 프로젝트·막힌 서비스·큰 저장소·요약·지원 �
 });
 
 test('배포본에 서버 선언·훅이 없고 파일이 480개를 넘지 않는다', { skip: !existsSync(join(root, '.git')) }, () => {
-  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
+  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(file => file && existsSync(join(root, file)));
   assert.ok(files.length <= 480, String(files.length));
   assert.deepEqual(files.filter(file => /(^|\/)\.mcp\.json$|^hooks\/|^evals\/.*\/mocks\//.test(file)), []);
   const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
@@ -197,6 +197,8 @@ for (const name of examples) {
       assert.equal(read(dir + 'place-files.sh').trim(), '#!/usr/bin/env bash\nset -eu\ncp -R "$(dirname "$0")/files/." .');
       assert.ok(readdirSync(join(root, dir, 'files')).length);
     }
+    // 명령어로 시작하는 요청은 스킬이 바로 펼쳐지므로 Skill 도구 호출이 기록되지 않는다.
+    if (/\n\/ai-audit:scan /.test(read(dir + 'prompt.md'))) return assert.ok(!existsSync(join(root, dir, 'graders/00-scan.md')));
     const trigger = read(dir + 'graders/00-scan.md');
     assert.match(trigger, /type: tool_used\ntool: Skill/);
     const regex = new RegExp(trigger.match(/^input_match: '(.+)'$/m)[1]);

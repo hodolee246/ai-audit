@@ -77,6 +77,11 @@ test('코드 블록 안의 표와 이스케이프한 구분자는 본문 표로 
   assert.equal(checkReport(change('소유자 미확인 |', '소유자 \\| 미확인 |')).findings, 2);
 });
 
+test('OWASP 결과 칸은 맨 앞의 번호만 발견과 대조한다', () => {
+  assert.equal(checkReport(change('| 발견되지 않음 |', '| 발견되지 않음(노출은 1~2번으로 분류) |')).findings, 2);
+  assert.throws(() => checkReport(change('**1번:** 남의 주문이 보임', '발견되지 않음(1번 참고)')), /번호별 결과 불일치/);
+});
+
 test('추가 표는 머리글이 겹쳐도 되지만 필수 표는 한 번만 나온다', () => {
   const extra = '\n| 정책 항목 | 확인한 동작 |\n|---|---|\n| 만료 | 거부 |\n';
   assert.equal(checkReport(valid + extra + extra).findings, 2);

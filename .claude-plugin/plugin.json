@@ -9,6 +9,10 @@
   },
   "homepage": "https://github.com/hodolee246/ai-audit#readme",
   "repository": "https://github.com/hodolee246/ai-audit",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/hodolee246/ai-audit/blob/main/docs/guide.md",
+  "supportUrl": "https://github.com/hodolee246/ai-audit/issues",
+  "privacyPolicyUrl": "https://github.com/hodolee246/ai-audit/blob/main/PRIVACY.md",
   "license": "MIT",
   "keywords": [
     "security",
