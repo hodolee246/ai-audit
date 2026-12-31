@@ -78,7 +78,7 @@ function checkReport(markdown) {
   // 발견 표와 OWASP 표가 서로 다른 말을 하면 읽는 사람이 어느 쪽을 믿을지 알 수 없다.
   for (const [id, , result] of categories) {
     // 설명 문장에 나온 번호는 세지 않고 맨 앞의 `1번, 3번:`만 본다.
-    const cited = [...new Set(result.match(/^(?:\d+번[,\s]*)+(?=:)/)?.[0].match(/\d+/g))].sort().join();
+    const cited = [...new Set(result.match(/^(?:\d+번?[,\s]*)+(?=:)/)?.[0].match(/\d+/g))].sort().join();
     const expected = rows.filter(row => row[7].includes(id.slice(0, 5))).map(row => row[0]).sort().join();
     if (cited !== expected) throw Error('발견과 OWASP 번호별 결과 불일치');
   }

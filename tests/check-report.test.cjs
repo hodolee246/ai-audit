@@ -80,6 +80,8 @@ test('코드 블록 안의 표와 이스케이프한 구분자는 본문 표로 
 test('OWASP 결과 칸은 맨 앞의 번호만 발견과 대조한다', () => {
   assert.equal(checkReport(change('| 발견되지 않음 |', '| 발견되지 않음(노출은 1~2번으로 분류) |')).findings, 2);
   assert.throws(() => checkReport(change('**1번:** 남의 주문이 보임', '발견되지 않음(1번 참고)')), /번호별 결과 불일치/);
+  const both = valid.replace(row1, row1.replace('LLM03 과도한 권한', 'LLM03 과도한 권한, LLM02 민감정보 노출'));
+  for (const cell of ['**1번, 2번:** 새어 나감', '**1, 2번:** 새어 나감']) assert.equal(checkReport(both.replace('**2번:** 남의 대화가 보임', cell)).findings, 2);
 });
 
 test('추가 표는 머리글이 겹쳐도 되지만 필수 표는 한 번만 나온다', () => {

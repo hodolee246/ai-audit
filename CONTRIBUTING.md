@@ -9,6 +9,7 @@
 | `skills/scan/references/stacks/` | 기술별 점검 항목과 버전별 동작 |
 | `skills/scan/references/report.md` | 리포트 형식 |
 | `skills/scan/references/claude-docs.md` | Claude Docs 문서 작성 방법 |
+| `skills/scan/references/summary.md` | `--summary`의 JSON 형식 |
 | `agents/` | 나눠 점검하는 에이전트와 반박하는 에이전트 |
 | `evals/` | 시험용 예제와 채점 기준 |
 | `tests/` | 개발자가 수동으로 실행하는 로컬 검사. 플러그인에서는 실행하지 않음 |
@@ -48,11 +49,22 @@ claude plugin validate . --profile directory --strict
 claude plugin eval . --scaffold --runs 1 --no-publish
 ```
 
-마지막 명령은 본인 계정의 모델 사용량이 발생합니다. 관련 있는 예제만 실행하려면 `--case <예제 이름>`을 붙입니다.
+위의 두 명령은 푸시할 때 GitHub Actions에서도 실행됩니다. 마지막 명령은 본인 계정의 모델 사용량이 발생하므로 직접 실행합니다. 관련 있는 예제만 실행하려면 `--case <예제 이름>`을 붙입니다.
+
+Claude Docs 저장과 에이전트 누락은 가짜 도구나 일부러 고장 낸 에이전트가 필요합니다. 배포본에 넣을 수 없으므로 빈 폴더에 시험용 사본을 만들어 실행합니다.
+
+```bash
+node tests/make-variants.cjs docs ../ai-audit-docs-test
+cd ../ai-audit-docs-test
+claude plugin eval . --scaffold --runs 1 --no-publish --case 'docs-save-*'
+```
+
+`docs` 대신 `partial`이나 `empty`를 쓰면 조사 에이전트가 일부만 또는 아무것도 돌려주지 않습니다. 이때는 `helpdesk-suite` 예제를 실행합니다.
 
 ## 새 버전 내기
 
-1. `.claude-plugin/plugin.json`의 `version`을 올립니다. 올리지 않으면 기존 사용자에게 업데이트가 전달되지 않습니다.
+1. `.claude-plugin/plugin.json`의 `version`과 `skills/scan/SKILL.md`의 버전 문장을 함께 올립니다. 올리지 않으면 기존 사용자에게 업데이트가 전달되지 않습니다. 둘이 다르면 로컬 검사가 실패합니다.
 2. `CHANGELOG.md`에 바뀐 내용을 적습니다.
 3. 읽거나 보내는 정보가 달라졌으면 `README.md`와 `PRIVACY.md`도 고칩니다.
 4. 플러그인 이름 `ai-audit`은 바꾸지 않습니다. 이미 설치한 사용자의 플러그인이 끊어집니다.
+5. 전체 파일은 480개를 넘기지 않습니다. 파일이 많으면 디렉터리 등록이 자동으로 처리되지 않습니다.
