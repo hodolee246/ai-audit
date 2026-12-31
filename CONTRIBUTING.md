@@ -61,6 +61,8 @@ claude plugin eval . --scaffold --runs 1 --no-publish --case 'docs-save-*'
 
 `docs` 대신 `partial`이나 `empty`를 쓰면 조사 에이전트가 일부만 또는 아무것도 돌려주지 않습니다. 이때는 `helpdesk-suite` 예제를 실행합니다.
 
+채팅 전문, 짧은 종료 안내, 요약은 `node tests/check-report.cjs 결과파일.md`로 확인합니다. 검사기는 현재 매니페스트의 버전과 대조하므로 이전 버전의 기록은 해당 버전의 검사기로 확인하세요. 모의 문서 저장 시험에서는 안내 조회와 생성 요청을 한 번씩 허용합니다. 본문·제목 변경 호출은 성공 시 6회, 첫 변경 중 연결이 끊기면 1회, 최초 거절이나 생성 응답 유실 시 0회입니다.
+
 ## 새 버전 내기
 
 1. `.claude-plugin/plugin.json`의 `version`과 `skills/scan/SKILL.md`의 버전 문장을 함께 올립니다. 올리지 않으면 기존 사용자에게 업데이트가 전달되지 않습니다. 둘이 다르면 로컬 검사가 실패합니다.

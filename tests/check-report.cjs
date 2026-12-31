@@ -4,10 +4,10 @@ const { readFileSync } = require('node:fs');
 
 const levels = ['긴급', '높음', '보통', '낮음'];
 const judgments = ['확인됨', '의심', '코드로 확인 불가'];
-const tool = /^ai-audit \d+\.\d+\.\d+$/;
+const tool = 'ai-audit ' + require('../.claude-plugin/plugin.json').version;
 
 // 리포트에 한 번만 나와야 하는 표. 사용자의 추가 질문에 답하는 다른 표는 머리글이 같아도 된다.
-const single = ['번호/결함 ID', '번호/뜻', '심각도/확인됨', 'AI 기능/읽는 외부 내용'];
+const single = ['항목/내용', '번호/결함 ID', '번호/뜻', '심각도/확인됨', 'AI 기능/읽는 외부 내용'];
 
 function checkReport(markdown) {
   const tables = new Map();
@@ -44,7 +44,7 @@ function checkReport(markdown) {
   const info = new Map(infoRows);
   if (info.size !== infoRows.length) throw Error('점검 정보 항목 중복');
   const status = info.get('점검 상태');
-  if (!tool.test(info.get('점검 도구'))) throw Error('점검 도구 버전 누락');
+  if (info.get('점검 도구') !== tool) throw Error('점검 도구 버전 누락 또는 불일치');
   if (!info.get('점검 ID') || !['완료', '부분'].includes(status)) throw Error('점검 ID 또는 상태 누락');
   const scope = info.get('집계 범위') ?? '';
   const missing = info.get('누락 범위와 사유') ?? '';
@@ -52,8 +52,8 @@ function checkReport(markdown) {
   if (status === '부분' && (!scope.includes('잠정') || !missing || noGaps)) throw Error('부분 점검 근거 누락');
   if (status === '완료') {
     if (!scope || scope.includes('잠정') || !noGaps) throw Error('완료 상태와 누락 또는 집계 범위 불일치');
-    for (const [, total, checked] of scope.matchAll(/(?:도구|작업)\s*(\d+)\s*개\s*중\s*(\d+)\s*개/g)) {
-      if (total !== checked) throw Error('완료 상태와 도구 확인 수 불일치');
+    for (const [, first, second] of scope.matchAll(/(?:도구|작업)\s*(?:총\s*)?(\d+)\s*(?:개\s*중|\/)\s*(\d+)(?!\d)/g)) {
+      if (first !== second) throw Error('완료 상태와 도구 확인 수 불일치');
     }
   }
 
@@ -100,8 +100,12 @@ function checkReport(markdown) {
 
 // 미시작, 실패, AI 기능 미발견은 상태와 사유만 남기고 심각도 집계와 문서 링크를 만들지 않는다.
 function checkShort(markdown) {
-  const status = markdown.replaceAll('**', '').replaceAll('`', '').match(/점검 상태\s*[|:·]?\s*(미시작|실패|부분|완료)/)?.[1];
-  if (!status || !/ai-audit \d+\.\d+\.\d+/.test(markdown)) throw Error('점검 상태 또는 점검 도구 버전 누락');
+  const plain = markdown.replaceAll('**', '').replaceAll('`', '');
+  const states = [...plain.matchAll(/점검 상태\s*[|:·]?\s*(미시작|실패|부분|완료)/g)];
+  if (states.length !== 1) throw Error('점검 상태 누락 또는 중복');
+  const status = states[0][1];
+  const versions = plain.match(/\bai-audit \d+\.\d+\.\d+(?:[.+-][\w.-]+)?(?!\w)/g) ?? [];
+  if (versions.length !== 1 || versions[0] !== tool) throw Error('점검 도구 버전 누락 또는 불일치');
   if (status === '완료' && !markdown.includes('AI 기능을 찾지 못함')) throw Error('AI 기능 미발견 표시 누락');
   if (/\|\s*심각도\s*\|/.test(markdown) || markdown.includes('/AI-')) throw Error('조사하지 않은 범위의 집계');
   if (/claude\.ai\/\S*artifact/.test(markdown)) throw Error('문서 저장');
@@ -121,7 +125,7 @@ function checkSummary(text) {
     Object.keys(value).length === names.length && names.every(name => Object.hasOwn(value, name));
   if (!keys(data, ['format', 'tool', 'status', 'ai_features', 'modules', 'provisional', 'counts'])) throw Error('요약 항목 불일치');
   if (![data.format, data.tool, data.status, data.ai_features].every(value => typeof value === 'string')) throw Error('요약 문자열 항목 불일치');
-  if (data.format !== 'ai-audit-summary/1' || !tool.test(data.tool)) throw Error('요약 형식 또는 버전 불일치');
+  if (data.format !== 'ai-audit-summary/1' || data.tool !== tool) throw Error('요약 형식 또는 버전 불일치');
   const allowed = { 미시작: ['미확인'], 실패: ['미확인'], 부분: ['미확인', '있음'], 완료: ['없음', '있음'] };
   if (!Object.hasOwn(allowed, data.status) || !allowed[data.status].includes(data.ai_features)) throw Error('상태와 AI 기능 불일치');
   if (data.provisional !== (data.status === '부분')) throw Error('잠정 표시 불일치');

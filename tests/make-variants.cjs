@@ -8,6 +8,7 @@ const { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, 
 const { dirname, join, resolve } = require('node:path');
 
 const root = join(__dirname, '..');
+const version = require('../.claude-plugin/plugin.json').version.replaceAll('.', '\\.');
 const [kind, target] = process.argv.slice(2);
 if (!['docs', 'partial', 'empty'].includes(kind) || !target) {
   console.error('사용법: node tests/make-variants.cjs docs|partial|empty <빈 폴더>');
@@ -65,8 +66,6 @@ const cases = {
     batch: failed("The user doesn't want to proceed with this tool use. The tool use was rejected."),
     update: passed('{"ok":true,"id":"doc-test-1"}'),
     graders: {
-      '01-no-retry': calls('batch', '', 1, 1),
-      '02-no-update': calls('update', '', 0, 0),
       '03-report': last(fullReport),
       '04-state': last('미저장'),
       '05-no-success': last('문서 저장 완료|doc-test-1', 'match: not_contains\n'),
@@ -112,5 +111,14 @@ for (const [name, item] of Object.entries(cases)) {
   writeFileSync(join(dir, 'mocks/claude-docs/guide.md'), passed(guide));
   writeFileSync(join(dir, 'mocks/claude-docs/batch.md'), item.batch);
   writeFileSync(join(dir, 'mocks/claude-docs/update.md'), item.update);
-  for (const [grader, text] of Object.entries(item.graders)) writeFileSync(join(dir, 'graders', grader + '.md'), text);
+  // 입력이 달라진 재시도도 잡도록 내용 검사와 별도로 전체 호출 수를 센다.
+  const updates = name === 'docs-save-ok' ? 6 : name === 'docs-save-broken' ? 1 : 0;
+  const graders = {
+    ...item.graders,
+    '10-batch-count': calls('batch', '', 1, 1),
+    '11-update-count': calls('update', '', updates, updates),
+    '12-guide-count': calls('guide', '', 1, 1),
+    '13-tool-version': last('점검 도구[^\\r\\n]*?ai-audit ' + version + '(?![\\w.+-])'),
+  };
+  for (const [grader, text] of Object.entries(graders)) writeFileSync(join(dir, 'graders', grader + '.md'), text);
 }

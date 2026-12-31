@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const checkReport = require('./check-report.cjs');
 const { checkShort, checkSummary } = checkReport;
+const tool = 'ai-audit ' + require('../.claude-plugin/plugin.json').version;
 
 const row1 = '| 1 | shop/AI-01/OrderTools.getOrder/owner | 긴급 | 확인됨 | 소유자 미확인 | 남의 주문 조회 | `OrderTools.java:42` | LLM03 과도한 권한 |';
 const row2 = '| 2 | shop/AI-04/ChatController.chat/owner | 긴급 | 의심 | 대화 소유자 미확인 | 남의 대화 조회 | `ChatController.java:30` | LLM02 민감정보 노출 |';
@@ -13,7 +14,7 @@ const valid = `# AI 취약점 점검 결과: shop
 | 항목 | 내용 |
 |---|---|
 | 점검 ID | 2026-12-30-01 |
-| 점검 도구 | ai-audit 0.5.0 |
+| 점검 도구 | ${tool} |
 | 점검 상태 | 완료 |
 | 누락 범위와 사유 | 없음 |
 | 집계 범위 | 전체 |
@@ -130,27 +131,50 @@ for (const [name, from, to, message] of [
   ['발견이 있는데 OWASP 표에는 없음', '**1번:** 남의 주문이 보임', '발견되지 않음', /OWASP 번호별 결과 불일치/],
   ['OWASP 표가 없는 발견을 가리킴', '**2번:** 남의 대화가 보임', '**2번, 3번:** 남의 대화가 보임', /OWASP 번호별 결과 불일치/],
   ['긴급 결함의 상세 누락', '### 2. 남의 대화 조회', '### 남의 대화 조회', /상세 누락/],
-  ['점검 도구 누락', '| 점검 도구 | ai-audit 0.5.0 |\n', '', /점검 도구/],
+  ['점검 도구 누락', '| 점검 도구 | ' + tool + ' |\n', '', /점검 도구/],
   ['마지막 구역이 잘림', /\n## 확인하지 못한 부분[\s\S]+$/, '\n', /잘린 출력/],
 ]) {
   test('거절 · ' + name, () => assert.throws(() => checkReport(from instanceof RegExp ? valid.replace(from, to) : change(from, to)), message));
 }
 
 test('일찍 끝난 점검은 상태와 버전만 남기고 집계하지 않는다', () => {
-  assert.equal(checkShort('점검 상태 미시작 · 코드 미제공 · ai-audit 0.5.0').status, '미시작');
-  assert.equal(checkShort('**점검 상태:** 완료 · 점검 범위에서 AI 기능을 찾지 못함\n점검 도구: ai-audit 0.5.0').status, '완료');
+  assert.equal(checkShort('점검 상태 미시작 · 코드 미제공 · ' + tool).status, '미시작');
+  assert.equal(checkShort('**점검 상태:** 완료 · 점검 범위에서 AI 기능을 찾지 못함\n점검 도구: ' + tool).status, '완료');
   assert.throws(() => checkShort('점검 상태 미시작 · 코드 미제공'), /버전 누락/);
-  assert.throws(() => checkShort('점검 상태 완료 · 안전함 · ai-audit 0.5.0'), /미발견 표시/);
-  assert.throws(() => checkShort('점검 상태 실패 · ai-audit 0.5.0\n| 심각도 | 확인됨 |'), /집계/);
+  assert.throws(() => checkShort('점검 상태 완료 · 안전함 · ' + tool), /미발견 표시/);
+  assert.throws(() => checkShort('점검 상태 실패 · ' + tool + '\n| 심각도 | 확인됨 |'), /집계/);
 });
 
 const zero = { 확인됨: 0, 의심: 0, '코드로 확인 불가': 0 };
 const none = { 긴급: zero, 높음: zero, 보통: zero, 낮음: zero };
 const some = { ...none, 긴급: { ...zero, 확인됨: 1 } };
 const summary = (status, features, modules, counts, more) => '```json\n' + JSON.stringify({
-  format: 'ai-audit-summary/1', tool: 'ai-audit 0.5.0', status, ai_features: features,
+  format: 'ai-audit-summary/1', tool, status, ai_features: features,
   modules: modules && { requested: modules[0], completed: modules[1], missing: modules[2] }, provisional: status === '부분', counts, ...more
 }, null, 2) + '\n```';
+
+test('전문·짧은 안내·요약의 버전을 현재 매니페스트와 대조한다', () => {
+  for (const other of ['ai-audit 0.4.0', tool + '.1', tool + '-beta']) {
+    assert.throws(() => checkReport(valid.replace(tool, other)), /버전/);
+    assert.throws(() => checkShort('점검 상태 미시작 · ' + other), /버전/);
+    assert.throws(() => checkSummary(summary('실패', '미확인', [1, 0, 1], null, { tool: other })), /버전/);
+  }
+});
+
+test('두 번째 점검 정보 표와 서로 다른 짧은 점검 상태를 거절한다', () => {
+  const extra = '\n| 항목 | 내용 |\n|---|---|\n| 점검 상태 | 부분 |\n';
+  assert.throws(() => checkReport(valid + extra), /중복/);
+  assert.throws(() => checkShort('점검 상태 미시작 · ' + tool + '\n점검 상태 부분'), /상태/);
+});
+
+test('도구 확인 수의 분수 표기와 총 개수 표기에서도 누락을 확인한다', () => {
+  for (const text of ['도구 1/2개', '도구 총 2개 중 1개', '도구 2개 중 1개', '도구 2/2개, 작업 1 / 3개']) {
+    assert.throws(() => checkReport(change('| 전체 |', '| 전체. ' + text + ' |')), /완료/);
+  }
+  for (const text of ['도구 2/2개', '도구 총 2개 중 2개', '도구 2개 중 2개']) {
+    assert.equal(checkReport(change('| 전체 |', '| 전체. ' + text + ' |')).status, '완료');
+  }
+});
 
 test('요약 객체의 키 순서는 자유롭고 문자열 자리에 배열을 넣을 수 없다', () => {
   const source = summary('부분', '있음', [1, 0, 1], some);

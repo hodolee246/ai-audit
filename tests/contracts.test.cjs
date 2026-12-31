@@ -25,7 +25,7 @@ test('매니페스트와 스킬의 버전이 같고 변경 이력에 있다', ()
 
 test('요약 형식의 예시와 상황 표가 검사기를 통과한다', () => {
   const summary = read(refs + 'summary.md');
-  const block = summary.match(/```json\n[\s\S]+?\n```/)[0].replace('{이 스킬의 버전}', 'ai-audit 0.0.0');
+  const block = summary.match(/```json\n[\s\S]+?\n```/)[0].replace('{이 스킬의 버전}', 'ai-audit ' + JSON.parse(read('.claude-plugin/plugin.json')).version);
   assert.deepEqual(checkSummary(block), { status: '부분', findings: 2, features: null });
   for (const word of ['결함 ID', '경로', '프로젝트 이름']) assert.ok(summary.split('```')[0].includes(word), word);
 });
@@ -247,6 +247,19 @@ test('시험용 사본에만 가짜 문서 도구가 들어가고 빈 폴더가 
     assert.ok(!sections.test(body));
     assert.ok(!sections.test(body.replace('AI 권한 지도', '') + rename));
     assert.ok(!sections.test(body + rename.replace('최종 제목', '작성 중')));
+    for (const [mode, updates] of [['lost', 0], ['broken', 1], ['declined', 0], ['ok', 6]]) {
+      const dir = join(out, 'evals', 'docs-save-' + mode, 'graders');
+      const rules = readdirSync(dir).map(file => readFileSync(join(dir, file), 'utf8'));
+      const version = JSON.parse(read('.claude-plugin/plugin.json')).version;
+      const match = new RegExp(rules.find(text => text.includes('점검 도구')).match(/^pattern: '(.+)'$/m)[1]);
+      assert.ok(match.test('| 점검 도구 | ai-audit ' + version + ' |'));
+      assert.ok(!match.test('| 대상 버전 | ai-audit ' + version + ' |'));
+      assert.ok(!match.test('| 점검 도구 | ai-audit ' + version + '.1 |'));
+      for (const [method, count] of [['batch', 1], ['update', updates], ['guide', 1]]) {
+        const rule = rules.find(text => text.includes('claude-docs__' + method + '\n') && !text.includes('input_match:'));
+        assert.ok(rule?.includes('min: ' + count + '\nmax: ' + count + '\n'), mode + '/' + method);
+      }
+    }
     assert.throws(() => execFileSync(process.execPath, [script, 'empty', out], { stdio: 'pipe' }));
   } finally {
     rmSync(out, { recursive: true, force: true });
