@@ -228,4 +228,3 @@ for (const [name, text, message] of [
   ['결함 ID를 덧붙임', summary('완료', '있음', [1, 1, 0], some, { ids: ['shop/AI-01/OrderTools.getOrder/owner'] }), /항목 불일치/],
   ['다른 형식 버전', summary('완료', '있음', [1, 1, 0], some, { format: 'ai-audit-summary/2' }), /형식/],
 ]) test('요약 거절 · ' + name, () => assert.throws(() => checkSummary(text), message));
-
