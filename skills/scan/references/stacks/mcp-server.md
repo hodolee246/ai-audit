@@ -66,7 +66,7 @@ FastAPI의 API를 그대로 도구로 바꾼다.
 - 생성자에 `auth`가 없으면 HTTP로 연 서버에 누구나 접속한다. `auth`를 설정하면 토큰이 없는 요청은 도구에 닿기 전에 거부된다. `@custom_route`로 추가한 주소는 `auth`를 설정해도 보호되지 않는다.
 - `mount()`로 합친 서버의 도구는 나중에 추가된 것까지 부모에 연결된다. [부모의 태그 필터](https://gofastmcp.com/docs/servers/composition)와 권한 검사까지 적용한 뒤 실제 범위를 판단한다.
 - 도구, 리소스, 프롬프트의 `auth=`와 `AuthMiddleware`는 목록과 실행을 모두 막는다(3.0.0부터). `disable()`과 `enable(only=True)`도 같다. [권한 검사](https://gofastmcp.com/docs/servers/authorization)가 scope, 역할, 조직 등 토큰 클레임이나 사용자 정의 조건으로 무엇을 제한하는지 확인한다. 인자로 받은 대상의 소유권까지 검사하는지도 별도로 본다. 요청한 사용자는 `get_access_token()`으로 꺼낸다.
-- [세션](https://gofastmcp.com/docs/python-sdk/fastmcp-server-sessions)에서 `UserSession`은 인증이 필수이고 사용자별로 나뉜다. 명시적 `SessionId`는 인증이 없으면 ID만으로 세션에 접근할 수 있다. `ctx.session_id`는 접속 방식에 따라 요청마다 바뀌므로 사용자 구분에 쓰지 않는다.
+- [세션](https://gofastmcp.com/docs/python-sdk/fastmcp-server-sessions)에서 `UserSession`은 인증이 필수이고 사용자별로 나뉜다. 명시적 `SessionId`는 인증이 없으면 서버가 만든 추측하기 어려운 ID만 알면 누구나 그 세션을 쓴다. `ctx.session_id`는 접속 방식에 따라 요청마다 바뀌므로 사용자 구분에 쓰지 않는다.
 - 공식 Python SDK 1.x의 `mcp.server.fastmcp.FastMCP`는 이름만 같은 다른 패키지다. 위 `auth=` 설명을 그대로 적용하지 말고 실제로 가져온 패키지를 확인한다.
 - STDIO 방식에서는 권한 검사를 건너뛴다. 로컬에서 본인이 실행하는 서버면 결함이 아니다.
 

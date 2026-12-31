@@ -76,7 +76,9 @@ test('로그인만으로 소유권을 인정하지 않고 기존 세션으로 �
 test('전송 방식별 기본 경로와 도구 없는 후속 처리의 ID를 구분한다', () => {
   const spring = read(refs + 'stacks/spring-ai.md');
   assert.match(spring, /protocol 생략 시.*\x60\/sse\x60.*\x60\/mcp\/message\x60.*STREAMABLE.*\x60\/mcp\x60/);
-  assert.ok(report.includes('전체·부분 점검 모두 모듈 수와 관계없이'));
+  // 폴더 이름은 내려받은 위치마다 달라지므로 빌드 파일에 적힌 이름을 쓴다.
+  assert.ok(report.includes('하나면 빌드 파일에 적힌 이름'));
+  assert.ok(report.includes('전체를 점검했을 때와 첫 칸이 다를 수 있다'));
   assert.ok(report.includes('도구가 없는 후속 승인·예약·재처리는 실제 발송이나 변경을 요청하는 함수'));
   assert.ok(report.includes('검증 없이 넘긴 호출부를 쓴다'));
   // 시험 예제의 정답 이름을 지침에 적으면 시험이 정답을 알려 주는 셈이 된다.
