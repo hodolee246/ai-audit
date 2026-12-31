@@ -86,6 +86,12 @@ test('단일 기능의 도구 누락과 범위 밖 구현을 구분한다', () =
   assert.ok(report.includes('한 기능에서 일부 도구만 확인'));
   assert.ok(read(refs + 'summary.md').includes('요청 1, 완료 0, 누락 1'));
   assert.ok(read('agents/auditor.md').includes('확인한 도구의 근거와 발견'));
+  for (const source of [skill, read('agents/auditor.md')]) {
+    assert.match(source, /다른 묶음에 맡긴 구현/);
+    assert.match(source, /범위 밖임을 확인한/);
+  }
+  assert.match(skill, /읽기 거절이나 위치 미확인은 범위 밖으로 처리하지 않는다/);
+  assert.match(report, /외부 구현은 호출 코드만 확인한 수를 따로/);
 });
 
 test('심각도와 판정의 순서와 예시가 있고 세 역할이 같은 문서를 본다', () => {

@@ -40,12 +40,22 @@ function checkReport(markdown) {
     }
   }
   if (fence) throw Error('닫히지 않은 코드 블록');
-  const info = new Map(tables.get('항목/내용')?.rows);
+  const infoRows = tables.get('항목/내용')?.rows ?? [];
+  const info = new Map(infoRows);
+  if (info.size !== infoRows.length) throw Error('점검 정보 항목 중복');
   const status = info.get('점검 상태');
   if (!tool.test(info.get('점검 도구'))) throw Error('점검 도구 버전 누락');
   if (!info.get('점검 ID') || !['완료', '부분'].includes(status)) throw Error('점검 ID 또는 상태 누락');
-  if (status === '부분' && (!info.get('집계 범위')?.includes('잠정') || !info.get('누락 범위와 사유') ||
-      info.get('누락 범위와 사유') === '없음')) throw Error('부분 점검 근거 누락');
+  const scope = info.get('집계 범위') ?? '';
+  const missing = info.get('누락 범위와 사유') ?? '';
+  const noGaps = /^없음(?:\s*\([^()]*\))?\.?$/.test(missing);
+  if (status === '부분' && (!scope.includes('잠정') || !missing || noGaps)) throw Error('부분 점검 근거 누락');
+  if (status === '완료') {
+    if (!scope || scope.includes('잠정') || !noGaps) throw Error('완료 상태와 누락 또는 집계 범위 불일치');
+    for (const [, total, checked] of scope.matchAll(/(?:도구|작업)\s*(\d+)\s*개\s*중\s*(\d+)\s*개/g)) {
+      if (total !== checked) throw Error('완료 상태와 도구 확인 수 불일치');
+    }
+  }
 
   const map = tables.get('AI 기능/읽는 외부 내용');
   if (!map?.rows.length || map.heading !== 'AI 권한 지도' ||
@@ -71,14 +81,14 @@ function checkReport(markdown) {
     if (!actual || actual.slice(1).join('|') !== [...expected, group.length].join('|')) throw Error('발견과 판정별 집계 불일치');
   }
   const categories = tables.get('번호/뜻')?.rows;
-  if (categories?.length !== 10 || !categories.every(([id, , result], i) =>
+  if (categories?.length !== 10 || !categories.every(([id, , result], i) => result &&
       id.startsWith('LLM' + String(i + 1).padStart(2, '0') + ' ') && (i !== 6 || result.includes('점검하지 않음')))) {
     throw Error('OWASP 분류 또는 미점검 표시 누락');
   }
   // 발견 표와 OWASP 표가 서로 다른 말을 하면 읽는 사람이 어느 쪽을 믿을지 알 수 없다.
   for (const [id, , result] of categories) {
     // 설명 문장에 나온 번호는 세지 않고 맨 앞의 `1번, 3번:`만 본다.
-    const cited = [...new Set(result.match(/^(?:\d+번?[,\s]*)+(?=:)/)?.[0].match(/\d+/g))].sort().join();
+    const cited = (result.match(/^\d+번?(?:\s*,\s*\d+번?)*\s*(?=:)/)?.[0].match(/\d+/g) ?? []).sort().join();
     const expected = rows.filter(row => row[7].includes(id.slice(0, 5))).map(row => row[0]).sort().join();
     if (cited !== expected) throw Error('발견과 OWASP 번호별 결과 불일치');
   }
@@ -115,14 +125,17 @@ function checkSummary(text) {
   const allowed = { 미시작: ['미확인'], 실패: ['미확인'], 부분: ['미확인', '있음'], 완료: ['없음', '있음'] };
   if (!Object.hasOwn(allowed, data.status) || !allowed[data.status].includes(data.ai_features)) throw Error('상태와 AI 기능 불일치');
   if (data.provisional !== (data.status === '부분')) throw Error('잠정 표시 불일치');
-  const count = value => Number.isInteger(value) && value >= 0;
+  const count = value => Number.isSafeInteger(value) && value >= 0;
   const { modules, counts } = data;
   if (data.status === '미시작' ? modules !== null : !keys(modules, ['requested', 'completed', 'missing']) ||
       !Object.values(modules).every(count) || !modules.requested || modules.completed + modules.missing !== modules.requested ||
-      (data.status === '완료' && modules.missing) || (data.status === '실패' && modules.completed)) throw Error('모듈 수 불일치');
+      (data.status === '완료' && modules.missing) || (data.status === '부분' && !modules.missing) ||
+      (data.status === '실패' && modules.completed)) throw Error('모듈 수 불일치');
   if (data.ai_features !== '있음' ? counts !== null : !keys(counts, levels) ||
       !levels.every(level => keys(counts[level], judgments) && Object.values(counts[level]).every(count))) throw Error('집계 불일치');
-  return { status: data.status, findings: counts && levels.flatMap(level => Object.values(counts[level])).reduce((a, b) => a + b), features: null };
+  const findings = counts && levels.flatMap(level => Object.values(counts[level])).reduce((a, b) => a + b);
+  if (findings !== null && !count(findings)) throw Error('집계 불일치');
+  return { status: data.status, findings, features: null };
 }
 
 module.exports = Object.assign(checkReport, { checkShort, checkSummary });

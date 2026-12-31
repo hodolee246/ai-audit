@@ -80,6 +80,8 @@ test('코드 블록 안의 표와 이스케이프한 구분자는 본문 표로 
 test('OWASP 결과 칸은 맨 앞의 번호만 발견과 대조한다', () => {
   assert.equal(checkReport(change('| 발견되지 않음 |', '| 발견되지 않음(노출은 1~2번으로 분류) |')).findings, 2);
   assert.throws(() => checkReport(change('**1번:** 남의 주문이 보임', '발견되지 않음(1번 참고)')), /번호별 결과 불일치/);
+  assert.throws(() => checkReport(change('**1번:**', '**1번, 1번:**')), /번호별 결과 불일치/);
+  assert.throws(() => checkReport(change('**1번:**', '9'.repeat(10000))), /번호별 결과 불일치/);
   const both = valid.replace(row1, row1.replace('LLM03 과도한 권한', 'LLM03 과도한 권한, LLM02 민감정보 노출'));
   for (const cell of ['**1번, 2번:** 새어 나감', '**1, 2번:** 새어 나감']) assert.equal(checkReport(both.replace('**2번:** 남의 대화가 보임', cell)).findings, 2);
 });
@@ -102,6 +104,17 @@ test('부분 점검은 잠정 집계와 누락 사유가 필요하다', () => {
   assert.throws(() => checkReport(partial), /부분 점검 근거 누락/);
   const complete = partial.replace('| 집계 범위 | 전체 |', '| 집계 범위 | 확인한 범위의 잠정 집계 |').replace('| 누락 범위와 사유 | 없음 |', '| 누락 범위와 사유 | 결제 모듈 읽기 거절 |');
   assert.equal(checkReport(complete).status, '부분');
+  assert.throws(() => checkReport(complete.replace('결제 모듈 읽기 거절', '없음 (전부 확인함)')), /부분 점검 근거/);
+});
+
+test('범위 안의 도구가 빠지거나 집계가 잠정이면 완료로 인정하지 않는다', () => {
+  const external = change('| 전체 |', '| 전체. 도구 2개 중 2개의 실행 코드 확인. 외부 1개는 호출 코드만 확인 |');
+  assert.equal(checkReport(external).status, '완료');
+  assert.throws(() => checkReport(external.replace('2개 중 2개', '2개 중 1개')), /완료/);
+  assert.throws(() => checkReport(change('| 전체 |', '| 전체. 도구 2개 중 1개만 확인 |')), /완료/);
+  assert.throws(() => checkReport(change('사유 | 없음', '사유 | 결제 도구 읽기 거절')), /완료/);
+  assert.throws(() => checkReport(change('| 전체 |', '| 잠정 집계 |')), /완료/);
+  assert.throws(() => checkReport(change('| 점검 상태 | 완료 |', '| 점검 상태 | 부분 |\n| 점검 상태 | 완료 |')), /중복/);
 });
 
 for (const [name, from, to, message] of [
@@ -167,6 +180,9 @@ for (const [name, text, message] of [
   ['조사하지 못했는데 0건', summary('실패', '미확인', [1, 0, 1], none), /집계 불일치/],
   ['AI 기능이 없는데 0건', summary('완료', '없음', [1, 1, 0], none), /집계 불일치/],
   ['빠진 모듈이 있는데 완료', summary('완료', '있음', [2, 1, 1], some), /모듈 수/],
+  ['모두 조사했는데 부분', summary('부분', '있음', [1, 1, 0], some), /모듈 수/],
+  ['정확히 표현할 수 없는 건수', summary('완료', '있음', [1, 1, 0], { ...none, 낮음: { ...zero, 의심: 2 ** 53 } }), /집계 불일치/],
+  ['합계가 안전한 정수 범위를 벗어남', summary('완료', '있음', [1, 1, 0], { ...some, 낮음: { ...zero, 의심: Number.MAX_SAFE_INTEGER } }), /집계 불일치/],
   ['음수', summary('완료', '있음', [1, 1, 0], { ...none, 낮음: { ...zero, 의심: -1 } }), /집계 불일치/],
   ['결함 ID를 덧붙임', summary('완료', '있음', [1, 1, 0], some, { ids: ['shop/AI-01/OrderTools.getOrder/owner'] }), /항목 불일치/],
   ['다른 형식 버전', summary('완료', '있음', [1, 1, 0], some, { format: 'ai-audit-summary/2' }), /형식/],
